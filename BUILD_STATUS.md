@@ -64,3 +64,12 @@ Last verified: 2026-12-12 (see TEST_REPORT.md for actual run output — nothing 
 4. No BGM; SFX only. No voice acting.
 5. Animation is procedural pivot posing, not AnimationTree blend trees.
 6. Export templates untested on this machine until installed.
+
+## UI CLICK BUGFIX (2026-12-12, user report: menu buttons unresponsive)
+Exact root causes found by instrumentation (see TEST_REPORT.md → UI section):
+- **A. Offscreen panels (confirmed code bug):** Encyclopedia/Settings/Help panels (and fight pause, story wheel, end panels) used bare `PRESET_CENTER` with zero offsets → measured panel origin ≈(622,626) on 1280×720, mostly off-screen. Fixed with symmetric ±310/±260 anchors (panel now (330,100) 620×520, test-asserted).
+- **B. Labels ate clicks (confirmed):** every decorative Label defaulted to `mouse_filter=STOP`. All UI labels now `IGNORE` (menu/select/HUD/story); containers `PASS`; buttons explicitly `STOP`.
+- **C. Mouse mode could leak captured (confirmed gap):** story explorer's C-toggle could leave `MOUSE_MODE_CAPTURED` active when returning to menus in-session. `MOUSE_MODE_VISIBLE` is now forced in menu/select/fight/story `_ready` and every `Game` scene transition.
+- **D. No keyboard focus (confirmed gap):** menu now grabs focus to first button with explicit Tab/arrow focus-neighbor chain; select grabs START. Enter/Tab verified working.
+- **E. Editor-run focus consumption (environment):** standalone windowed real-OS clicks verified working (scripted click + hover + transition, incl. select-screen clicks). When launching from the editor, the very first click on an unfocused/embedded game window can be consumed by window activation — click once to focus, or run standalone (disable "Embed Game on Next Play", use F6/terminal/export). `[UI-CLICK]`/`[UI-GO]` stdout logs added to confirm every click/transition in console builds.
+- Regression: `tests/ui_click_test.tscn` (19 checks), `tests/ui_nav_test.tscn` (all 11 menu buttons), `tests/ui_select_test.tscn` (8 checks), `tests/windowed_click_test.ps1` (real OS mouse). Validation suite still 70/70.

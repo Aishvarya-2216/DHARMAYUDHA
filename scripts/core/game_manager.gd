@@ -71,20 +71,28 @@ func difficulty_name(idx: int) -> String:
 	return DIFFICULTIES[clampi(idx, 0, DIFFICULTIES.size() - 1)]
 
 func start_match(cfg: Dictionary) -> void:
+	print("[UI-GO] fight ", cfg)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	current_match = cfg.duplicate(true)
 	var packed: PackedScene = load("res://scenes/combat/fight.tscn")
 	get_tree().change_scene_to_packed(packed)
 
 func go_menu() -> void:
+	print("[UI-GO] main_menu")
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	get_tree().change_scene_to_file("res://scenes/main_menu/main_menu.tscn")
 
 func go_select(mode: String) -> void:
+	print("[UI-GO] character_select mode=", mode)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	pending_mode = mode
 	get_tree().change_scene_to_file("res://scenes/ui/character_select.tscn")
 
 func go_story(chapter: int = -1) -> void:
+	print("[UI-GO] story chapter=", chapter if chapter > 0 else story_chapter)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if chapter > 0:
 		story_chapter = chapter
 	get_tree().paused = false

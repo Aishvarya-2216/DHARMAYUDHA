@@ -40,6 +40,8 @@ const GOLD := Color(0.92, 0.7, 0.28)
 const MARKER_POINTS := [Vector3(0, 0, -10), Vector3(9, 0, -5), Vector3(-9, 0, 3), Vector3(8, 0, 8), Vector3(0, 0, 12)]
 
 func _ready() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	print("[UI] story ready chapter=", Game.story_chapter)
 	chapter_n = Game.story_chapter
 	if SaveSystem.get_chapter() == chapter_n:
 		stage = SaveSystem.get_objective()
@@ -164,6 +166,7 @@ func _build_hud() -> void:
 	obj_label.custom_minimum_size = Vector2(700, 30)
 	layer.add_child(obj_label)
 	dialogue_panel = PanelContainer.new()
+	dialogue_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE ## dialogue must not block wheel/combat input
 	dialogue_panel.position = Vector2(180, 590)
 	dialogue_panel.custom_minimum_size = Vector2(900, 84)
 	var sb := StyleBoxFlat.new()
@@ -187,7 +190,8 @@ func _build_hud() -> void:
 	# switch wheel
 	_wheel = PanelContainer.new()
 	_wheel.visible = false
-	_wheel.set_anchors_preset(Control.PRESET_CENTER)
+	_wheel.anchor_left = 0.5; _wheel.anchor_right = 0.5; _wheel.anchor_top = 0.5; _wheel.anchor_bottom = 0.5
+	_wheel.offset_left = -190; _wheel.offset_right = 190; _wheel.offset_top = -115; _wheel.offset_bottom = 115
 	_wheel.custom_minimum_size = Vector2(380, 230)
 	var wsb := StyleBoxFlat.new()
 	wsb.bg_color = Color(0.05, 0.04, 0.03, 0.95)
@@ -202,6 +206,7 @@ func _build_hud() -> void:
 func _label(text: String, size: int, color: Color = Color(0.95, 0.9, 0.8)) -> Label:
 	var l := Label.new()
 	l.text = text
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE ## labels never eat clicks
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
@@ -498,7 +503,8 @@ func _complete_mission() -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(dim)
 	var v := VBoxContainer.new()
-	v.set_anchors_preset(Control.PRESET_CENTER)
+	v.anchor_left = 0.5; v.anchor_right = 0.5; v.anchor_top = 0.5; v.anchor_bottom = 0.5
+	v.offset_left = -330; v.offset_right = 330; v.offset_top = -90; v.offset_bottom = 90
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	layer.add_child(v)
 	var l := _label("CHAPTER %d COMPLETE\n%s" % [chapter_n, String(cfg.get("title", ""))], 34, GOLD)

@@ -48,6 +48,7 @@ const GOLD := Color(0.92, 0.7, 0.28)
 const CRIMSON := Color(0.75, 0.12, 0.12)
 
 func _ready() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	cfg = Game.current_match.duplicate(true)
 	mode = String(cfg.get("mode", "cpu"))
 	if mode == "training":
@@ -277,7 +278,8 @@ func _show_end_panel(text: String, _won: bool) -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(dim)
 	var center := VBoxContainer.new()
-	center.set_anchors_preset(Control.PRESET_CENTER)
+	center.anchor_left = 0.5; center.anchor_right = 0.5; center.anchor_top = 0.5; center.anchor_bottom = 0.5
+	center.offset_left = -280; center.offset_right = 280; center.offset_top = -90; center.offset_bottom = 90
 	center.alignment = BoxContainer.ALIGNMENT_CENTER
 	layer.add_child(center)
 	var l := Label.new()
@@ -406,6 +408,7 @@ var _hit_flash: ColorRect
 func _hud_label(text: String, size: int) -> Label:
 	var l := Label.new()
 	l.text = text
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE ## HUD labels never eat clicks (pause/end panels stay clickable)
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", Color(0.95, 0.9, 0.8))
 	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
@@ -442,7 +445,9 @@ func _build_pause() -> void:
 	add_child(layer)
 	pause_panel = PanelContainer.new()
 	pause_panel.visible = false
-	pause_panel.set_anchors_preset(Control.PRESET_CENTER)
+	# centered via symmetric offsets (bare PRESET_CENTER grew offscreen; see main_menu fix)
+	pause_panel.anchor_left = 0.5; pause_panel.anchor_right = 0.5; pause_panel.anchor_top = 0.5; pause_panel.anchor_bottom = 0.5
+	pause_panel.offset_left = -190; pause_panel.offset_right = 190; pause_panel.offset_top = -180; pause_panel.offset_bottom = 180
 	pause_panel.custom_minimum_size = Vector2(360, 320)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.05, 0.04, 0.03, 0.92)

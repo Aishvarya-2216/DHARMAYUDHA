@@ -26,7 +26,9 @@ var _char_buttons: Dictionary = {}
 const GOLD := Color(0.92, 0.7, 0.28)
 
 func _ready() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	mode = Game.pending_mode
+	print("[UI] character_select ready mode=", mode)
 	selected_format = String(Game.current_match.get("format", "Dharma vs Adharma"))
 	_build_scene()
 	_build_ui()
@@ -110,6 +112,7 @@ func _allowed_for_current(d: CharacterDef) -> bool:
 func _label(text: String, size: int, color: Color = Color(0.95, 0.9, 0.8)) -> Label:
 	var l := Label.new()
 	l.text = text
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE ## labels must never eat clicks
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
@@ -120,6 +123,9 @@ func _label(text: String, size: int, color: Color = Color(0.95, 0.9, 0.8)) -> La
 func _btn(text: String, minw: float = 0.0) -> Button:
 	var b := Button.new()
 	b.text = text
+	b.mouse_filter = Control.MOUSE_FILTER_STOP
+	b.focus_mode = Control.FOCUS_ALL
+	b.pressed.connect(func() -> void: print("[UI-CLICK] select btn='", text, "'"))
 	if minw > 0:
 		b.custom_minimum_size = Vector2(minw, 38)
 	b.add_theme_font_size_override("font_size", 15)
@@ -236,6 +242,7 @@ func _build_ui() -> void:
 	start_btn.add_theme_font_size_override("font_size", 19)
 	start_btn.position = Vector2(30, 700)
 	start_btn.pressed.connect(_on_start)
+	start_btn.call_deferred("grab_focus")
 	layer.add_child(start_btn)
 	var back_btn := _btn("BACK", 120)
 	back_btn.position = Vector2(285, 700)

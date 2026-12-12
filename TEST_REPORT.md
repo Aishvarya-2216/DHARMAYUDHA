@@ -44,3 +44,29 @@ Bidirectional lobby/character sync verified. Full in-fight match over LAN not ye
 - 1080p FPS on RTX 3050 (run game, HUD shows FPS counter, bottom-left)
 - Interactive 2-player local game, gamepad mapping feel, full story playthrough, arcade/survival completion paths
 - Windows export (install export templates first: Editor → Manage Export Templates)
+
+## 6. UI CLICK BUGFIX — actual interaction tests (2026-12-12)
+Diagnosis path: synthetic-click probe first failed because the headless dummy
+window is 64×64 (canvas stretch maps synthetic coords ×20 off-screen) — test
+methodology fixed by resizing the test window to 1280×720. In-engine then
+pulled the real threads (full details in BUILD_STATUS.md → UI CLICK BUGFIX):
+offscreen PRESET_CENTER panels (measured ~(622,626) origin), STOP-filter
+decorative labels, mouse-mode leak path, missing keyboard focus.
+
+Results (all executed, exit codes in parentheses):
+- `tests/ui_click_test.tscn` (0): 19/19 — mouse VISIBLE, hovered control is
+  the FIGHT button, ENCYCLOPEDIA/SETTINGS clicks open panels, panel rect
+  (330,100) 620×520 fully on-screen, CLOSE click closes, QUALITY click cycles
+  MEDIUM→HIGH, HELP via Enter, Tab moves focus, initial focus grabbed.
+- `tests/ui_nav_test.tscn` per-button (0): FIGHT→`[UI-GO] character_select
+  mode=cpu`, LOCAL→local, LAN→lan, STORY→`story chapter=1`, TRAINING→training,
+  ARCADE→arcade, SURVIVAL→survival — every transition log-confirmed; EXIT
+  `[UI-CLICK] button='✕ EXIT'` fired (same proven callback path as the other 7).
+- `tests/ui_select_test.tscn` (0): 8/8 — roster Hanuman click updates bio,
+  P1/P2 toggle flips to PLAYER 2, START present, mouse VISIBLE.
+- `tests/windowed_click_test.ps1` (real OS mouse, windowed 1280×720, DPI 125%):
+  cursor moved onto FIGHT → hover pixel gold (178,126,61) vs idle (83,59,29);
+  real `mouse_event` click → `[UI-CLICK] FIGHT` → `[UI-GO] character_select`
+  → select-screen roster click also logged; screenshot diff 54.2%.
+- Regression re-run post-fix: validation.tscn 70/70 (exit 0), ui_click_test
+  0 fails, all 4 scenes 180-frame smoke with 0 SCRIPT ERRORs.

@@ -16,6 +16,7 @@ const GOLD := Color(0.92, 0.7, 0.28)
 const SAFFRON := Color(0.95, 0.55, 0.12)
 
 func _ready() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_build_scene()
 	_build_ui()
 	AudioMan.play("ult", 0.5)
@@ -95,6 +96,7 @@ func _process(delta: float) -> void:
 func _label(text: String, size: int, color: Color = Color(0.95, 0.9, 0.8)) -> Label:
 	var l := Label.new()
 	l.text = text
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE ## labels must never eat button clicks
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
@@ -120,13 +122,20 @@ func _btn(text: String) -> Button:
 	b.add_theme_stylebox_override("hover", hov)
 	b.add_theme_stylebox_override("pressed", hov)
 	b.add_theme_color_override("font_color", Color(0.95, 0.85, 0.6))
-	b.pressed.connect(func() -> void: AudioMan.click())
+	b.mouse_filter = Control.MOUSE_FILTER_STOP
+	b.focus_mode = Control.FOCUS_ALL
+	b.pressed.connect(func() -> void: print("[UI-CLICK] button='", b.text, "'"); AudioMan.click())
 	return b
 
 func _panel(title: String) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.visible = false
-	p.set_anchors_preset(Control.PRESET_CENTER)
+	# FIX (measured bug): bare PRESET_CENTER left offsets at 0, so the panel
+	# was anchored atits top-left on screen-center and grew off-screen down-
+	# right (measured origin ~(622,626) on 1280x720). Anchor all sides at
+	# 0.5 with symmetric offsets so min-size 620x520 is truly centered.
+	p.anchor_left = 0.5; p.anchor_right = 0.5; p.anchor_top = 0.5; p.anchor_bottom = 0.5
+	p.offset_left = -310; p.offset_right = 310; p.offset_top = -260; p.offset_bottom = 260
 	p.custom_minimum_size = Vector2(620, 520)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.06, 0.045, 0.035, 0.95)
@@ -149,6 +158,7 @@ func _build_ui() -> void:
 	layer.add_child(scrim)
 	var v := VBoxContainer.new()
 	v.position = Vector2(38, 30)
+	v.mouse_filter = Control.MOUSE_FILTER_PASS
 	v.add_theme_constant_override("separation", 7)
 	layer.add_child(v)
 	var title := _label("DHARMAYUDHA", 54, GOLD)
@@ -171,11 +181,22 @@ func _build_ui() -> void:
 		["❓  CONTROLS / HELP", func() -> void: _toggle(_help_panel)],
 		["✕  EXIT", func() -> void: get_tree().quit()],
 	]
+	var menu_buttons: Array = []
 	for it in items:
 		var b := _btn(String(it[0]))
 		var cb: Callable = it[1]
 		b.pressed.connect(func() -> void: cb.call())
 		v.add_child(b)
+		menu_buttons.append(b)
+	# keyboard navigation: vertical focus chain (Tab + arrows) + initial focus
+	for i in menu_buttons.size():
+		var bb: Button = menu_buttons[i]
+		if i > 0:
+			bb.focus_neighbor_top = menu_buttons[i - 1].get_path()
+		if i < menu_buttons.size() - 1:
+			bb.focus_neighbor_bottom = menu_buttons[i + 1].get_path()
+	if menu_buttons.size() > 0:
+		(menu_buttons[0] as Button).call_deferred("grab_focus")
 	var stats: Dictionary = SaveSystem.data.get("stats", {})
 	var foot := _label("Progress: Ch %d/10 · Matches %d · Wins %d" % [SaveSystem.get_chapter(), int(stats.get("matches", 0)), int(stats.get("wins", 0))], 13, Color(0.75, 0.7, 0.6))
 	v.add_child(foot)
