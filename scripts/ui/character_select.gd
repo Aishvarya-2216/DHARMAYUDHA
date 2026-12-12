@@ -2,7 +2,8 @@ extends Node3D
 ## CHARACTER SELECT (Section 3/7): 43 selectable fighters, format filters
 ## (Dharma vs Adharma / Free / Mirror), 13 arenas, 5 difficulties, LAN lobby
 ## (host/join/ready/sync), live 3D previews of P1 vs P2, bios & combos.
-## Local mode: click P1, press "Select P2", click again (keyboard conflict-free).
+## Local mode removed in overhaul: vs-CPU picks your fighter + CPU opponent;
+## LAN picks only YOUR fighter (opponent synced from lobby, identical binds).
 
 var sel_p1: String = "rama"
 var sel_p2: String = "ravana"
@@ -151,6 +152,9 @@ func _build_ui() -> void:
 	title.position = Vector2(30, 16)
 	layer.add_child(title)
 	var slot_btn := _btn("Selecting: PLAYER 1 — click to switch", 300)
+	if mode == "lan":
+		slot_btn.text = "LAN: pick YOUR fighter (opponent syncs in lobby)"
+		slot_btn.disabled = true
 	slot_btn.position = Vector2(30, 64)
 	slot_btn.pressed.connect(func() -> void:
 		selecting_p2 = not selecting_p2
@@ -326,7 +330,9 @@ func _on_match_started(cfg: Dictionary) -> void:
 
 func _pick(cid: String) -> void:
 	AudioMan.click()
-	if selecting_p2:
+	if mode == "lan":
+		sel_p1 = cid ## LAN: only your own fighter is picked locally
+	elif selecting_p2:
 		sel_p2 = cid
 	else:
 		sel_p1 = cid

@@ -364,6 +364,11 @@ func _process(delta: float) -> void:
 			if Input.is_key_pressed(KEY_1 + i):
 				switcher.choose(party[i])
 				break
+	# mouse capture during free exploration/combat (dialogue & wheel need cursor)
+	var want_mouse := not dialogue_panel.visible and not (switcher and switcher.is_switching())
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if want_mouse else Input.MOUSE_MODE_VISIBLE
+	if active.explorer:
+		active.explorer._mouse_captured = want_mouse
 	# camera follow (swoop = faster lerp right after switch)
 	if rig:
 		var ex = active.explorer
@@ -400,7 +405,7 @@ func _process(delta: float) -> void:
 		var ph := 3 if hp_frac < 0.35 else (2 if hp_frac < 0.7 else 1)
 		if ph != _phase:
 			_phase = ph
-			_show_dialogue([["Narrator", "Phase %d — Ravana changes his assault! (R at 100%% meter)" % ph]])
+			_show_dialogue([["Narrator", "Phase %d — Ravana changes his assault! (L at 100%% meter)" % ph]])
 			AudioMan.play("ult", 0.8)
 
 func _trigger_stage() -> void:
@@ -554,6 +559,11 @@ func _spawn_effect(pos: Vector3) -> void:
 
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE ## first Esc: release mouse (pause cursor)
+			if active and active.explorer:
+				active.explorer._mouse_captured = false
+			return
 		var was_switching: bool = switcher.is_switching() if switcher else false
 		if was_switching:
 			switcher.close_wheel()

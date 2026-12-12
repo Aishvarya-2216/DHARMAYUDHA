@@ -43,6 +43,11 @@ var net_label: Label
 var _input_history: Array = []
 var _training_dummy_passive: bool = true
 var _show_training: bool = false
+var _last_move_text: String = ""
+var _challenge_active: bool = false
+var _challenge_t: float = 0.0
+var _challenge_best: int = 0
+var _ping_t: float = 0.0
 
 const GOLD := Color(0.92, 0.7, 0.28)
 const CRIMSON := Color(0.75, 0.12, 0.12)
@@ -130,10 +135,8 @@ func _spawn_fighters(built: Dictionary) -> void:
 	add_child(p1)
 	p1.global_position = built["spawn1"]
 	p2 = Fighter.new()
-	var m2 := "ai"
-	if mode == "local":
-		m2 = "player2"
-	elif mode == "training":
+	var m2 := "ai" ## vs CPU / arcade / survival / legacy-local all resolve to AI (no shared-keyboard 2P)
+	if mode == "training":
 		m2 = "training_dummy"
 	elif mode == "lan":
 		m2 = "remote"
@@ -146,7 +149,7 @@ func _spawn_fighters(built: Dictionary) -> void:
 	p2.training_mode = mode == "training"
 	ai2 = AIController.new()
 	add_child(ai2)
-	if mode in ["cpu", "arcade", "survival"]:
+	if mode in ["cpu", "arcade", "survival", "local"]:
 		ai2.setup(p2, int(cfg.get("difficulty", 2)))
 	elif mode == "training":
 		ai2.setup(p2, int(cfg.get("difficulty", 2)), _training_dummy_passive)
@@ -158,6 +161,25 @@ func _spawn_fighters(built: Dictionary) -> void:
 	p2.took_hit.connect(_on_took_hit)
 	p1.input_logged.connect(_log_input)
 	p2.input_logged.connect(_log_input)
+	p1.move_started.connect(_on_move_started)
+	p2.move_started.connect(_on_move_started)
+	if mode == "lan":
+		Net.peer_gone.connect(_on_peer_gone)
+
+func _on_peer_gone(_id: int) -> void:
+	if mode != "lan":
+		return
+	_announce("OPPONENT DISCONNECTED", 3.0)
+	Net.ping_ms = -1.0
+	if not paused_flag:
+		_set_pause(true)
+
+func _on_move_started(f: Fighter, move_id: String) -> void:
+	var m := f._cur_move
+	if not m.is_empty():
+		_last_move_text = MoveDatabase.frame_data_text(m)
+	if training_panel:
+		_update_training_panel()
 
 func _on_took_hit(_f: Fighter, dmg: float, blocked: bool) -> void:
 	if dmg > 0.0 and not blocked:
@@ -381,7 +403,7 @@ func _build_hud() -> void:
 	hint_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	hint_label.offset_bottom = -10
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint_label.text = "P1 WASD move · J light · K heavy · L special · E secondary · R ultimate · Q block · Shift dodge · Space jump · Esc pause" if mode != "local" else "P1 WASD+JKLER · P2 Arrows+Numpad123560Enter · Esc pause"
+	hint_label.text = "WASD move (facing opp.) · U/I/J/K punches+kicks · Hold back/crouch-back guard · U+J / I+K throws · I+J Surge · L Astra · Esc pause"
 	layer.add_child(hint_label)
 	fps_label = _hud_label("", 13)
 	fps_label.position = Vector2(10, 8)
@@ -391,8 +413,8 @@ func _build_hud() -> void:
 	net_label.offset_right = -12; net_label.offset_bottom = -34
 	layer.add_child(net_label)
 	if mode == "training":
-		training_panel = _hud_label("", 15)
-		training_panel.position = Vector2(36, 190)
+		training_panel = _hud_label("", 12)
+		training_panel.position = Vector2(24, 130)
 		layer.add_child(training_panel)
 		_show_training = true
 		_update_training_panel()
@@ -427,7 +449,7 @@ func _sync_hud() -> void:
 	elif p2.combo_dealt > 1:
 		combo_label.text = "%d HITS!" % p2.combo_dealt
 	else:
-		combo_label.text = "ULT READY! (R)" if p1.ult_meter >= 100.0 else ""
+		combo_label.text = "ULT READY! (L)" if p1.ult_meter >= 100.0 else ""
 
 func _announce(text: String, dur: float) -> void:
 	if announce == null:
@@ -475,12 +497,23 @@ func _build_pause() -> void:
 		b_quality.text = "QUALITY: " + _quality_name())
 	v.add_child(b_quality)
 	if mode == "training":
-		var b_dummy := _gold_button("DUMMY: %s" % ("PASSIVE" if _training_dummy_passive else "AGGRESSIVE"))
+		var b_dummy := _gold_button("DUMMY: %s" % _dummy_mode_name())
 		b_dummy.pressed.connect(func() -> void:
-			_training_dummy_passive = not _training_dummy_passive
-			b_dummy.text = "DUMMY: " + ("PASSIVE" if _training_dummy_passive else "AGGRESSIVE")
-			ai2.passive = _training_dummy_passive)
+			ai2.dummy_mode = (ai2.dummy_mode + 1) % 3
+			ai2.passive = ai2.dummy_mode == 0
+			_training_dummy_passive = ai2.dummy_mode == 0
+			b_dummy.text = "DUMMY: " + _dummy_mode_name())
 		v.add_child(b_dummy)
+		var b_moves := _gold_button("MOVE LIST / FRAME DATA: %s" % ("ON" if _show_training else "OFF"))
+		b_moves.pressed.connect(func() -> void:
+			_show_training = not _show_training
+			b_moves.text = "MOVE LIST / FRAME DATA: " + ("ON" if _show_training else "OFF")
+			_update_training_panel())
+		v.add_child(b_moves)
+		var b_chal := _gold_button("COMBO CHALLENGE (5 hits / 15s)")
+		b_chal.pressed.connect(func() -> void:
+			_start_challenge())
+		v.add_child(b_chal)
 		var b_hit := _gold_button("HITBOXES: %s" % ("ON" if p1.show_hitboxes else "OFF"))
 		b_hit.pressed.connect(func() -> void:
 			p1.show_hitboxes = not p1.show_hitboxes
@@ -499,7 +532,7 @@ func _build_pause() -> void:
 			Net.close_peer()
 		Game.go_menu())
 	v.add_child(b_menu)
-	var help := _hud_label("P1 WASD · J/K/L/E/R · Q block · Shift dodge · Space jump\nP2 Arrows · KP1/2/3/5/6 · KP0 block · KP4 dodge · KPEnter jump", 13)
+	var help := _hud_label("WASD vs opponent · U LP · I RP · J LK · K RK · hold Back guard · down-back crouch-guard\nU+J throw · I+K throw2 · I+J Divine Surge/Burst · L Final Astra · Esc pause", 13)
 	v.add_child(help)
 
 func _quality_name() -> String:
@@ -521,18 +554,62 @@ func _set_pause(on: bool) -> void:
 		p1.control_mode = String(_saved_modes.get("p1", "player1"))
 		p2.control_mode = String(_saved_modes.get("p2", "ai"))
 
+func _dummy_mode_name() -> String:
+	if ai2 == null:
+		return "PASSIVE"
+	return ["PASSIVE", "BLOCKING", "AGGRESSIVE"][ai2.dummy_mode]
+
+func _start_challenge() -> void:
+	_challenge_active = true
+	_challenge_t = 15.0
+	_challenge_best = 0
+	p1.combo_dealt = 0
+	p2.reset_for_round(p2.global_position, p1.global_position)
+	_set_pause(false)
+	_announce("COMBO CHALLENGE: 5 hits in 15s!", 2.0)
+
 func _update_training_panel() -> void:
 	if training_panel == null:
 		return
+	if not _show_training:
+		training_panel.text = ""
+		return
 	var hist := "\n".join(_input_history)
-	training_panel.text = "DMG %d · HITS %d\n%s" % [int(p1.total_damage_dealt), p1.hits_landed, hist] if _show_training else ""
+	var moves_text := ""
+	if _show_training:
+		var lines: Array = []
+		for m in MoveDatabase.get_moves(String(p1.def.char_id)):
+			lines.append("%s %s — %d dmg · %s" % [String(m.get("notation", "")), String(m.get("name", "")), int(round(float(m.get("dmg", 0.0)))), String(m.get("level", ""))])
+		moves_text = "\n".join(lines)
+	var chal := ""
+	if _challenge_active:
+		chal = "\nCHALLENGE %.0fs · best %d/5 hits" % [ceilf(_challenge_t), _challenge_best]
+	training_panel.text = "DMG %d · HITS %d · %s%s\nINPUT: %s\nFRAME: %s\nMOVES (30):\n%s" % [
+		int(p1.total_damage_dealt), p1.hits_landed, p1.def.display_name, chal,
+		hist, _last_move_text, moves_text]
 
 func _process(delta: float) -> void:
 	if paused_flag:
 		return
 	if mode == "lan" and Net.is_client:
-		# client sends input; state arrives via Net.sync_state
+		# client sends input; state arrives via Net.sync_state (identical binding on both PCs)
 		Net.client_send_input(InputManager.pack(InputManager.p1()))
+		_ping_t -= delta
+		if _ping_t <= 0.0:
+			_ping_t = 2.0
+			Net.send_ping()
+	if _challenge_active:
+		_challenge_t -= delta
+		_challenge_best = maxi(_challenge_best, p1.combo_dealt)
+		if _challenge_best >= 5:
+			_challenge_active = false
+			_announce("CHALLENGE CLEAR! +ULT REFILL", 2.0)
+			p1.ult_meter = 100.0
+		elif _challenge_t <= 0.0:
+			_challenge_active = false
+			_announce("CHALLENGE FAILED (%d/5)" % _challenge_best, 2.0)
+		if training_panel:
+			_update_training_panel()
 	if mode == "lan" and Net.is_host and fight_ref_is_self():
 		_sync_t -= delta
 		if _sync_t <= 0.0:
@@ -605,8 +682,8 @@ func apply_remote_input(packed: Array) -> void:
 
 func _net_rows() -> Array:
 	return [
-		[p1.global_position, p1.rotation.y, p1.health, p1.ult_meter, p1.stamina, int(p1.state)],
-		[p2.global_position, p2.rotation.y, p2.health, p2.ult_meter, p2.stamina, int(p2.state)],
+		[p1.global_position, p1.rotation.y, p1.health, p1.ult_meter, p1.stamina, int(p1.state), p1.surge_t],
+		[p2.global_position, p2.rotation.y, p2.health, p2.ult_meter, p2.stamina, int(p2.state), p2.surge_t],
 	]
 
 func apply_net_state(rows: Array) -> void:
@@ -624,6 +701,8 @@ func _apply_row(f: Fighter, row: Array) -> void:
 	f.health = float(row[2])
 	f.ult_meter = float(row[3])
 	f.stamina = float(row[4])
+	if row.size() >= 7:
+		f.surge_t = float(row[6])
 	# keep physics velocity sane on client
 	f.velocity = Vector3.ZERO
 

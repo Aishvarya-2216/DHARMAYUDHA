@@ -1,6 +1,7 @@
 extends Node
 ## GAME STATE (autoload "Game")
-## Owns: input registration (P1/P2 keyboard+gamepads), current match config,
+## Owns: input registration (unified WASD+U/I/J/K/L, identical for both
+## players), current match config,
 ## difficulty/settings, scene transitions, quality/perf application.
 ## ARCHITECTURE:
 ##  scenes/main_menu  scenes/combat  scenes/story  scenes/ui
@@ -18,12 +19,18 @@ var current_match: Dictionary = {
 }
 var pending_mode: String = "cpu" ## set by main menu before character select
 var story_chapter: int = 1
-var settings: Dictionary = {"quality": 1, "shadows": 1, "particles": 1.0, "res_scale": 1.0, "show_fps": true, "volume": 0.8}
+var settings: Dictionary = {"quality": 1, "shadows": 1, "particles": 1.0, "res_scale": 1.0, "show_fps": true, "volume": 0.8, "bind_preset": 0, "alt_combos": false}
 var paused_by_net_disconnect: bool = false
 
+## Keyboard bind presets (§8 ghosting accommodation; identical for both players).
+const BIND_PRESETS := [
+	{"name": "WASD + U I J K L (Tekken)", "p1": KEY_U, "p2": KEY_I, "k3": KEY_J, "k4": KEY_K, "astra": KEY_L},
+	{"name": "WASD + J K L ; ' (laptop cluster)", "p1": KEY_J, "p2": KEY_K, "k3": KEY_L, "k4": KEY_SEMICOLON, "astra": KEY_APOSTROPHE},
+]
+
 func _ready() -> void:
-	setup_inputs()
 	_load_settings()
+	setup_inputs()
 	apply_quality()
 
 func _key(code: Key) -> InputEventKey:
@@ -45,27 +52,28 @@ func _add_action(action: String, events: Array) -> void:
 			InputMap.action_add_event(action, ev)
 
 func setup_inputs() -> void:
-	# Player 1: WASD move (W/S advance-retreat, A/D sidestep), J/K/L/E/R, Q block, Shift dodge, Space jump, Tab switch.
-	_add_action("p1_light", [_key(KEY_J), _joy_btn(0, JOY_BUTTON_A)])
-	_add_action("p1_heavy", [_key(KEY_K), _joy_btn(0, JOY_BUTTON_X)])
-	_add_action("p1_special", [_key(KEY_L), _joy_btn(0, JOY_BUTTON_Y)])
-	_add_action("p1_secondary", [_key(KEY_E), _joy_btn(0, JOY_BUTTON_B)])
-	_add_action("p1_ultimate", [_key(KEY_R), _joy_btn(0, JOY_BUTTON_RIGHT_SHOULDER)])
-	_add_action("p1_block", [_key(KEY_Q), _joy_btn(0, JOY_BUTTON_LEFT_SHOULDER)])
-	_add_action("p1_dodge", [_key(KEY_SHIFT)])
-	_add_action("p1_jump", [_key(KEY_SPACE), _joy_btn(0, JOY_BUTTON_START)])
-	_add_action("p1_switch", [_key(KEY_TAB)])
-	# Player 2: Arrows + numpad (KP1 light, KP2 heavy, KP3 special, KP5 secondary, KP6 ultimate,
-	# KP0 block, KP4 dodge, KP Enter jump) + gamepad device 1.
-	_add_action("p2_light", [_key(KEY_KP_1), _joy_btn(1, JOY_BUTTON_A)])
-	_add_action("p2_heavy", [_key(KEY_KP_2), _joy_btn(1, JOY_BUTTON_X)])
-	_add_action("p2_special", [_key(KEY_KP_3), _joy_btn(1, JOY_BUTTON_Y)])
-	_add_action("p2_secondary", [_key(KEY_KP_5), _joy_btn(1, JOY_BUTTON_B)])
-	_add_action("p2_ultimate", [_key(KEY_KP_6), _joy_btn(1, JOY_BUTTON_RIGHT_SHOULDER)])
-	_add_action("p2_block", [_key(KEY_KP_0), _joy_btn(1, JOY_BUTTON_LEFT_SHOULDER)])
-	_add_action("p2_dodge", [_key(KEY_KP_4)])
-	_add_action("p2_jump", [_key(KEY_KP_ENTER), _joy_btn(1, JOY_BUTTON_START)])
-	_add_action("p2_switch", [_key(KEY_KP_SUBTRACT)])
+	# Tekken four-button combat (§1): identical keyboard for every human player.
+	# U=1 left punch, I=2 right punch, J=3 left kick, K=4 right kick, L=astra.
+	# (Preset 1 rebinds the cluster for laptop ghosting; see cycle_bind_preset.)
+	var preset: Dictionary = BIND_PRESETS[clampi(int(settings.get("bind_preset", 0)), 0, BIND_PRESETS.size() - 1)]
+	_add_action("fight_p1", [_key(preset["p1"])])
+	_add_action("fight_p2", [_key(preset["p2"])])
+	_add_action("fight_k3", [_key(preset["k3"])])
+	_add_action("fight_k4", [_key(preset["k4"])])
+	_add_action("fight_astra", [_key(preset["astra"])])
+	_add_action("fight_switch", [_key(KEY_TAB)])
+
+func cycle_bind_preset() -> int:
+	settings["bind_preset"] = (int(settings.get("bind_preset", 0)) + 1) % BIND_PRESETS.size()
+	for a in ["fight_p1", "fight_p2", "fight_k3", "fight_k4", "fight_astra"]:
+		if InputMap.has_action(a):
+			InputMap.action_erase_events(a)
+	setup_inputs()
+	_store_settings()
+	return int(settings["bind_preset"])
+
+func bind_preset_name() -> String:
+	return String(BIND_PRESETS[clampi(int(settings.get("bind_preset", 0)), 0, BIND_PRESETS.size() - 1)]["name"])
 
 func difficulty_name(idx: int) -> String:
 	return DIFFICULTIES[clampi(idx, 0, DIFFICULTIES.size() - 1)]

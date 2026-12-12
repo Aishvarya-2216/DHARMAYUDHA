@@ -1,8 +1,9 @@
 extends Node3D
 ## MAIN MENU (Section 2): animated 3D backdrop — Rama vs Ravana procedural
 ## models facing off in Ayodhya court, orbiting camera, gold/saffron/crimson UI.
-## Options: Fight vs CPU, Local MP, Online (LAN) MP, Story, Training, Arcade,
-## Survival, Encyclopedia, Settings, Exit.
+## Options: Fight vs CPU, Online (LAN) MP, Story, Training, Arcade,
+## Survival, Encyclopedia, Settings, Exit. (No shared-keyboard 2P: both
+## online players use the identical WASD+U/I/J/K/L binding on their own PC.)
 
 var rama_model: ProceduralModel
 var ravana_model: ProceduralModel
@@ -170,8 +171,7 @@ func _build_ui() -> void:
 	v.add_child(_spacer(14))
 	var items := [
 		["⚔  FIGHT vs COMPUTER", func() -> void: Game.go_select("cpu")],
-		["👥  LOCAL MULTIPLAYER", func() -> void: Game.go_select("local")],
-		["🌐  ONLINE MULTIPLAYER (LAN)", func() -> void: Game.go_select("lan")],
+		["🌐  ONLINE MULTIPLAYER (LAN · 2 PCs)", func() -> void: Game.go_select("lan")],
 		["📜  STORY MODE", func() -> void: Game.go_story()],
 		["🎯  TRAINING", func() -> void: Game.go_select("training")],
 		["🏆  ARCADE TOURNAMENT", func() -> void: Game.go_select("arcade")],
@@ -270,7 +270,18 @@ func _build_settings(layer: CanvasLayer) -> void:
 		Game._store_settings()
 		vol.text = "VOLUME: %d%%" % int(cur * 100.0))
 	v.add_child(vol)
-	v.add_child(_label("Quality affects shadows, particles & resolution scale.\nOptimised for 4GB VRAM @ 1080p (RTX 3050 class).\nAll settings saved locally (user://).", 14))
+	var binds := _btn("KEY BINDS: %s" % Game.bind_preset_name())
+	binds.pressed.connect(func() -> void:
+		Game.cycle_bind_preset()
+		binds.text = "KEY BINDS: " + Game.bind_preset_name())
+	v.add_child(binds)
+	var altc := _btn("ALT COMBO CHORDS: %s" % ("ON" if bool(Game.settings.get("alt_combos", false)) else "OFF"))
+	altc.pressed.connect(func() -> void:
+		Game.settings["alt_combos"] = not bool(Game.settings.get("alt_combos", false))
+		Game._store_settings()
+		altc.text = "ALT COMBO CHORDS: " + ("ON" if bool(Game.settings.get("alt_combos", false)) else "OFF"))
+	v.add_child(altc)
+	v.add_child(_label("Quality affects shadows, particles & resolution scale.\nOptimised for 4GB VRAM @ 1080p (RTX 3050 class).\nAll settings saved locally (user://).\nAlt chords (laptop ghosting): J+K Surge · U+K Throw1 · I+J Throw2.", 14))
 	var rst := _btn("RESET SAVE DATA")
 	rst.pressed.connect(func() -> void:
 		SaveSystem.data = SaveSystem.defaults()
@@ -288,21 +299,17 @@ func _build_help(layer: CanvasLayer) -> void:
 	var v := VBoxContainer.new()
 	_help_panel.add_child(v)
 	v.add_child(_label("CONTROLS", 22, GOLD))
-	var t := _label("""PLAYER 1 (keyboard / pad 1)
-W/S advance·retreat · A/D sidestep · Shift+W sprint
-J light combo · K heavy · Back+Light low sweep
-Back+Heavy high launcher · Heavy close = grapple
-L special · E secondary · R ultimate (100% meter)
-Q hold block (tap just before hit = PARRY) · Shift dodge (i-frames) · Space jump · Esc pause
-Story: F interact · Tab character wheel (1/2/3) · Mouse or C capture
+	var t := _label("""COMBAT — identical on both PCs (vs CPU & LAN)
+WASD (toward opponent auto-reverses) · U left punch · I right punch
+J left kick · K right kick · L Final Astra (full meter)
+Hold Back = standing guard · Down+Back = crouch guard (no block button)
+Tap W / tap S = sidestep · Hold S = crouch · Double-tap fwd/back = dash
+W+direction = jump · In air: U/I/J/K air moves
+U+J throw · I+K alt throw · I+J Divine Surge, again in Surge = Divine Burst
+Esc pause · 30-move list per fighter (Training: H)
 
-PLAYER 2 (arrows / numpad / pad 2)
-Arrows move/sidestep · KP1 light · KP2 heavy · KP3 special
-KP5 secondary · KP6 ultimate · KP0 block · KP4 dodge · KP-Enter jump
-
-Gamepads: LB block · RB ultimate · A light · X heavy · Y special · B secondary
-
-Block cuts damage to 10% chip. Dodge & Meghnad vanish grant i-frames.
-Build combo meter by dealing/taking damage; ultimate at 100%.""", 15)
+STORY EXPLORATION
+WASD move · Mouse camera (captured; C toggles) · Space jump · Shift sprint
+F interact · Tab switch warrior · Esc release mouse / menu""", 15)
 	v.add_child(t)
 	_close_row(_help_panel, v)

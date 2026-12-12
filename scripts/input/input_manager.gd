@@ -1,79 +1,65 @@
 class_name InputManager
 extends RefCounted
-## Builds a uniform input-state Dictionary consumed by Fighter:
-## {fwd:-1..1, side:-1..1, sprint:bool, light,heavy,special,secondary,ult,
-##  block,dodge,jump,switch, interact}
-## Sources: P1 keyboard/gamepad0, P2 arrows+numpad/gamepad1, AI wishlist, LAN remote.
-## Fighters compute *edges* (just-pressed) against their previous state, which
-## also powers input buffering. Held movement comes from held keys/axes.
+## UNIFIED PC KEYBOARD INPUT (combat overhaul §1-2, §8).
+## Every human player — local vs CPU, LAN host, LAN guest — uses the IDENTICAL
+## mapping on their own machine: WASD directions + U/I/J/K attacks + L astra.
+## No numpad, no shared-keyboard 2P, no gamepads.
+##
+## Raw schema returned here is SCREEN-relative:
+##   {sx:-1..1 (A/D + arrows), up:bool (W), down:bool (S),
+##    p1,p2,k3,k4:bool (U/I/J/K or rebound preset), astra:bool (L)}
+## Fighter translates sx into opponent-relative commands (auto side-reverse).
+## Legacy story fields (fwd/side/sprint/jump/interact/switch) kept for the
+## exploration controller, which has its own WASD+mouse scheme (§7).
+## AI produces cmd_* command dicts instead (see Fighter._process_commands).
 
 static func empty() -> Dictionary:
-	return {"fwd": 0.0, "side": 0.0, "sprint": false, "light": false, "heavy": false,
-		"special": false, "secondary": false, "ult": false, "block": false,
-		"dodge": false, "jump": false, "switch": false, "interact": false}
+	return {"sx": 0.0, "up": false, "down": false,
+		"p1": false, "p2": false, "k3": false, "k4": false, "astra": false,
+		"fwd": 0.0, "side": 0.0, "sprint": false, "jump": false,
+		"interact": false, "switch": false}
 
-static func p1() -> Dictionary:
+static func keyboard() -> Dictionary:
 	var s := empty()
+	# directions (WASD primary; arrows as travel-friendly alternates)
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): s["sx"] += 1.0
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): s["sx"] -= 1.0
+	s["up"] = Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
+	s["down"] = Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
+	# four-button attacks + astra (rebindable via Game bind presets)
+	s["p1"] = Input.is_action_pressed("fight_p1")
+	s["p2"] = Input.is_action_pressed("fight_p2")
+	s["k3"] = Input.is_action_pressed("fight_k3")
+	s["k4"] = Input.is_action_pressed("fight_k4")
+	s["astra"] = Input.is_action_pressed("fight_astra")
+	# story/exploration legacy fields
 	if Input.is_key_pressed(KEY_W): s["fwd"] += 1.0
 	if Input.is_key_pressed(KEY_S): s["fwd"] -= 1.0
 	if Input.is_key_pressed(KEY_A): s["side"] -= 1.0
 	if Input.is_key_pressed(KEY_D): s["side"] += 1.0
-	s["sprint"] = Input.is_key_pressed(KEY_SHIFT) and Input.is_key_pressed(KEY_W)
-	var ax := Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)
-	var ax2 := Input.get_joy_axis(0, JOY_AXIS_LEFT_X)
-	if absf(ax) > 0.25: s["fwd"] = -ax
-	if absf(ax2) > 0.25: s["side"] = ax2
-	s["light"] = Input.is_action_pressed("p1_light")
-	s["heavy"] = Input.is_action_pressed("p1_heavy")
-	s["special"] = Input.is_action_pressed("p1_special")
-	s["secondary"] = Input.is_action_pressed("p1_secondary")
-	s["ult"] = Input.is_action_pressed("p1_ultimate")
-	s["block"] = Input.is_action_pressed("p1_block")
-	s["dodge"] = Input.is_action_pressed("p1_dodge")
-	s["jump"] = Input.is_action_pressed("p1_jump")
-	s["switch"] = Input.is_action_pressed("p1_switch")
-	s["interact"] = Input.is_key_pressed(KEY_E) and _e_is_interact()
-	# E doubles as secondary in duel; story mode reads interact separately via key F too.
+	s["sprint"] = Input.is_key_pressed(KEY_SHIFT)
+	s["jump"] = Input.is_key_pressed(KEY_SPACE)
 	s["interact"] = Input.is_key_pressed(KEY_F)
+	s["switch"] = Input.is_key_pressed(KEY_TAB)
 	return s
 
-static func _e_is_interact() -> bool:
-	return false
+static func p1() -> Dictionary:
+	return keyboard()
 
 static func p2() -> Dictionary:
-	var s := empty()
-	if Input.is_key_pressed(KEY_UP): s["fwd"] += 1.0
-	if Input.is_key_pressed(KEY_DOWN): s["fwd"] -= 1.0
-	if Input.is_key_pressed(KEY_LEFT): s["side"] -= 1.0
-	if Input.is_key_pressed(KEY_RIGHT): s["side"] += 1.0
-	s["sprint"] = Input.is_key_pressed(KEY_KP_4) and Input.is_key_pressed(KEY_UP)
-	var ax := Input.get_joy_axis(1, JOY_AXIS_LEFT_Y)
-	var ax2 := Input.get_joy_axis(1, JOY_AXIS_LEFT_X)
-	if absf(ax) > 0.25: s["fwd"] = -ax
-	if absf(ax2) > 0.25: s["side"] = ax2
-	s["light"] = Input.is_action_pressed("p2_light")
-	s["heavy"] = Input.is_action_pressed("p2_heavy")
-	s["special"] = Input.is_action_pressed("p2_special")
-	s["secondary"] = Input.is_action_pressed("p2_secondary")
-	s["ult"] = Input.is_action_pressed("p2_ultimate")
-	s["block"] = Input.is_action_pressed("p2_block")
-	s["dodge"] = Input.is_action_pressed("p2_dodge")
-	s["jump"] = Input.is_action_pressed("p2_jump")
-	s["switch"] = Input.is_action_pressed("p2_switch")
-	s["interact"] = Input.is_key_pressed(KEY_KP_ENTER)
-	return s
+	# Identical mapping by design (§1): P2 identity is a network/CPU slot,
+	# never a second local keyboard scheme.
+	return keyboard()
 
 static func pack(s: Dictionary) -> Array:
-	return [float(s.get("fwd", 0.0)), float(s.get("side", 0.0)), bool(s.get("sprint", false)),
-		bool(s.get("light", false)), bool(s.get("heavy", false)), bool(s.get("special", false)),
-		bool(s.get("secondary", false)), bool(s.get("ult", false)), bool(s.get("block", false)),
-		bool(s.get("dodge", false)), bool(s.get("jump", false))]
+	return [float(s.get("sx", 0.0)), bool(s.get("up", false)), bool(s.get("down", false)),
+		bool(s.get("p1", false)), bool(s.get("p2", false)), bool(s.get("k3", false)),
+		bool(s.get("k4", false)), bool(s.get("astra", false))]
 
 static func unpack(a: Array) -> Dictionary:
 	var s := empty()
-	if a.size() >= 11:
-		s["fwd"] = float(a[0]); s["side"] = float(a[1]); s["sprint"] = bool(a[2])
-		s["light"] = bool(a[3]); s["heavy"] = bool(a[4]); s["special"] = bool(a[5])
-		s["secondary"] = bool(a[6]); s["ult"] = bool(a[7]); s["block"] = bool(a[8])
-		s["dodge"] = bool(a[9]); s["jump"] = bool(a[10])
+	if a.size() >= 8:
+		s["sx"] = float(a[0]); s["up"] = bool(a[1]); s["down"] = bool(a[2])
+		s["p1"] = bool(a[3]); s["p2"] = bool(a[4]); s["k3"] = bool(a[5])
+		s["k4"] = bool(a[6]); s["astra"] = bool(a[7])
 	return s

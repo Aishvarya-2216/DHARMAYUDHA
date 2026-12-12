@@ -22,6 +22,7 @@ var my_ready_flag: bool = false
 var my_format: String = "Dharma vs Adharma"
 var _sync_t: float = 0.0
 var fight_ref: Node = null ## FightManager (host broadcaster / client applier)
+var ping_ms: float = -1.0 ## last measured round-trip ms (-1 = unknown)
 
 func _ready() -> void:
 	multiplayer.peer_connected.connect(_on_peer_connected)
@@ -84,6 +85,7 @@ func close_peer() -> void:
 	is_host = false
 	is_client = false
 	active = false
+	ping_ms = -1.0
 	lobby.clear()
 
 func set_my(char_id: String, arena: String, ready: bool, fmt: String) -> void:
@@ -166,8 +168,23 @@ func host_broadcast(rows: Array) -> void:
 		sync_state.rpc(rows)
 
 func status_text() -> String:
+	var ping := " · ping --ms" if ping_ms < 0.0 else " · ping %dms" % int(ping_ms)
 	if is_host:
-		return "HOSTING · lobby %d/2 · port %d" % [lobby.size(), PORT]
+		return "HOSTING · lobby %d/2 · port %d%s" % [lobby.size(), PORT, ping]
 	if active:
-		return "CONNECTED to host"
+		return "CONNECTED to host" + ping
 	return "Offline (Local / vs CPU)"
+
+# ---- ping (client -> host -> client round trip) ----
+func send_ping() -> void:
+	if is_client and active:
+		ping_request.rpc_id(1, Time.get_ticks_msec())
+
+@rpc("any_peer", "call_remote", "unreliable_ordered", 0)
+func ping_request(t_ms: int) -> void:
+	if is_host:
+		ping_reply.rpc_id(multiplayer.get_remote_sender_id(), t_ms)
+
+@rpc("authority", "call_remote", "unreliable_ordered", 0)
+func ping_reply(t_ms: int) -> void:
+	ping_ms = float(Time.get_ticks_msec() - t_ms)

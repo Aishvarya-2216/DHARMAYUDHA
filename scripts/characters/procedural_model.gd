@@ -279,6 +279,13 @@ func animate(delta: float, state_name: String, speed2d: float, attack_kind: Stri
 		"idle", "move":
 			arm_r.rotation.x = sw * 0.7 if moving else sin(time * 2.0 + 1.0) * 0.06
 			torso.rotation.x = 0.06 if moving else 0.0
+		"crouch":
+			hips.position.y = lerpf(hips.position.y, 0.62, delta * 12.0)
+			leg_r.rotation.x = -1.1; leg_l.rotation.x = -0.9
+			shin_r.rotation.x = 1.5; shin_l.rotation.x = 1.3
+			torso.rotation.x = 0.35
+			arm_r.rotation.x = -0.7; arm_l.rotation.x = -0.5
+			head_pivot.rotation.x = 0.1
 		"block":
 			arm_r.rotation.x = -1.25; fore_r.rotation.x = -0.7
 			arm_l.rotation.x = -1.15; fore_l.rotation.x = -0.85
@@ -292,6 +299,11 @@ func animate(delta: float, state_name: String, speed2d: float, attack_kind: Stri
 			leg_r.rotation.x = 0.5; leg_l.rotation.x = -0.35
 			arm_r.rotation.x = -2.4; arm_l.rotation.x = -0.9
 			fore_r.rotation.x = -0.4
+		"downed":
+			root.rotation.x = lerpf(root.rotation.x, -PI / 2.1, delta * 7.0)
+			arm_r.rotation.x = 1.2; arm_l.rotation.x = -0.9
+			leg_r.rotation.x = 0.2; leg_l.rotation.x = -0.15
+			torso.rotation.x = 0.1
 		"attack":
 			_play_attack(attack_kind, attack_t)
 		"ult":
@@ -307,7 +319,7 @@ func animate(delta: float, state_name: String, speed2d: float, attack_kind: Stri
 			arm_r.rotation.x = 0.4; arm_l.rotation.x = -0.5
 		_:
 			torso.rotation.x = lerpf(torso.rotation.x, 0.0, delta * 10.0)
-	if state_name != "defeat":
+	if state_name != "defeat" and state_name != "downed":
 		root.rotation.x = lerpf(root.rotation.x, 0.0, delta * 8.0)
 
 func _play_attack(kind: String, t: float) -> void:
@@ -319,6 +331,44 @@ func _play_attack(kind: String, t: float) -> void:
 			arm_r.rotation.x = -1.1 * wind + 0.5 * (1.0 - wind)
 			fore_r.rotation.x = -1.2 * wind
 			torso.rotation.y = -0.35 * wind
+		"punch_l":
+			arm_l.rotation.x = -1.6 * wind
+			fore_l.rotation.x = -0.1 * wind
+			arm_r.rotation.x = 0.4 * wind
+			torso.rotation.y = 0.3 * wind
+			torso.rotation.x = 0.12 * wind
+		"punch_r":
+			arm_r.rotation.x = -1.6 * wind
+			fore_r.rotation.x = -0.1 * wind
+			arm_l.rotation.x = 0.4 * wind
+			torso.rotation.y = -0.3 * wind
+			torso.rotation.x = 0.12 * wind
+		"kick_l":
+			leg_l.rotation.x = -1.5 * wind
+			shin_l.rotation.x = 0.3 * wind
+			arm_r.rotation.x = 0.6 * wind
+			torso.rotation.x = -0.15 * wind
+		"kick_r":
+			leg_r.rotation.x = -1.5 * wind
+			shin_r.rotation.x = 0.3 * wind
+			arm_l.rotation.x = 0.6 * wind
+			torso.rotation.x = -0.15 * wind
+		"launcher":
+			arm_r.rotation.x = -2.6 * wind
+			fore_r.rotation.x = -0.3 * wind
+			leg_r.rotation.x = -0.9 * wind
+			torso.rotation.x = -0.25 * wind
+		"throw", "grapple":
+			arm_r.rotation.x = -1.4 * wind; arm_l.rotation.x = -1.4 * wind
+			fore_r.rotation.x = -0.3; fore_l.rotation.x = -0.3
+			torso.rotation.x = 0.45 * wind
+			leg_r.rotation.x = -0.4 * wind; leg_l.rotation.x = 0.3 * wind
+		"weapon":
+			arm_r.rotation.x = lerpf(0.9, -2.1, clampf(t * 2.2, 0.0, 1.0)) if t < 0.5 else lerpf(-2.1, -0.8, (t - 0.5) / 0.5)
+			fore_r.rotation.x = -0.4
+			arm_l.rotation.x = 0.5 * wind
+			torso.rotation.y = -0.4 * wind
+			torso.rotation.x = 0.25 * wind
 		"heavy", "overhead":
 			arm_r.rotation.x = lerpf(0.8, -2.2, clampf(t * 2.2, 0.0, 1.0)) if t < 0.45 else lerpf(-2.2, -0.7, (t - 0.45) / 0.55)
 			fore_r.rotation.x = -0.5
@@ -326,10 +376,6 @@ func _play_attack(kind: String, t: float) -> void:
 		"low", "sweep":
 			arm_r.rotation.x = -0.7; torso.rotation.x = 0.55 * wind
 			leg_r.rotation.x = -0.8 * wind; leg_l.rotation.x = 0.4 * wind
-		"grapple":
-			arm_r.rotation.x = -1.4 * wind; arm_l.rotation.x = -1.4 * wind
-			fore_r.rotation.x = -0.3; fore_l.rotation.x = -0.3
-			torso.rotation.x = 0.4 * wind
 		_: # light punch / slash
 			arm_r.rotation.x = -1.5 * wind
 			fore_r.rotation.x = -0.15 * wind

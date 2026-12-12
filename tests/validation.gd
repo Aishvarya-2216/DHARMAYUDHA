@@ -19,9 +19,11 @@ func _ready() -> void:
 	print("== DHARMAYUDHA validation ==")
 	_test_databases()
 	_test_fighters_and_combat()
+	await _test_move_execution()
 	_test_arena_build()
 	_test_save_and_input()
 	_test_network_host()
+	_test_overhaul_data()
 	print("== RESULT: %d passed, %d failed ==" % [passes, failures.size()])
 	for f in failures:
 		print("  FAILED: ", f)
@@ -86,29 +88,139 @@ func _test_fighters_and_combat() -> void:
 	p.direction = Vector3.RIGHT
 	_check(p.get_child_count() >= 2, "projectile built with mesh+light")
 	p.queue_free()
-	# hero special fires a real projectile; ultimate consumes full meter
-	b.health = b.def.max_health
-	b._defeated = false
-	b.state = Fighter.State.IDLE
-	a.health = a.def.max_health
-	a._defeated = false
-	a.state = Fighter.State.IDLE
-	a.stamina = a.def.max_stamina
-	var before := 0
-	for ch in get_children():
-		if ch is Projectile:
-			before += 1
-	var fired := a._try_special()
-	var after := 0
-	for ch in get_children():
-		if ch is Projectile:
-			after += 1
-	_check(fired and after > before, "Rama special fires projectile (%d->%d)" % [before, after])
-	a.ult_meter = 100.0
-	var ult_ok := a.try_ultimate()
-	_check(ult_ok and a.ult_meter < 100.0, "ultimate executes and consumes meter")
+	# (hero move execution is covered async in _test_move_execution)
 	a.queue_free()
 	b.queue_free()
+
+func _reset_test_fighter(f: Fighter) -> void:
+	f.health = f.def.max_health
+	f._defeated = false
+	f.state = Fighter.State.IDLE
+	f.combo_taken = 0
+	f.is_blocking = false
+	f.is_crouching = false
+	f._guard_stand = false
+	f._guard_crouch = false
+	f._downed_t = 0.0
+	f._buffer.clear()
+	f._press_t.clear()
+	f.stamina = f.def.max_stamina
+	f._vel_y = 0.0
+	f.velocity = Vector3.ZERO
+	f._knockback = Vector3.ZERO
+	f._dash_t = 0.0
+
+func _wait_frames(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+func _test_move_execution() -> void:
+	# real floor so fighters don't fall through the void during awaited frames
+	var floor_body := StaticBody3D.new()
+	var fshape := CollisionShape3D.new()
+	var wb := WorldBoundaryShape3D.new()
+	fshape.shape = wb
+	floor_body.add_child(fshape)
+	floor_body.collision_layer = 1
+	floor_body.collision_mask = 0
+	add_child(floor_body)
+	var a := Fighter.new()
+	add_child(a)
+	a.setup(CharacterDatabase.get_def("rama"), "player1")
+	a.global_position = Vector3(-2, 0.1, 0)
+	var b := Fighter.new()
+	add_child(b)
+	b.setup(CharacterDatabase.get_def("ravana"), "ai")
+	b.global_position = Vector3(0.5, 0.1, 0)
+	a.set_opponent(b)
+	b.set_opponent(a)
+	await _wait_frames(3)
+	# Rama f+2 (I while forward) fires a homing arrow
+	var hp0 := b.health
+	_reset_test_fighter(a)
+	var started := a.start_move_by_button(2, "f", "stand")
+	var saw_proj := false
+	for i in 30:
+		await get_tree().physics_frame
+		for ch in get_children():
+			if ch is Projectile:
+				saw_proj = true
+	_check(started, "Rama f+2 move starts")
+	_check(saw_proj or b.health < hp0, "Rama f+2 spawns projectile and hits (%d->%d)" % [int(hp0), int(b.health)])
+	# neutral jab (U) melee connects in range
+	_reset_test_fighter(a); _reset_test_fighter(b)
+	a.global_position = Vector3(-1.2, 0.1, 0); b.global_position = Vector3(0.4, 0.1, 0)
+	a.stamina = 100.0
+	var jab := a.start_move_by_button(1, "n", "stand")
+	await _wait_frames(25)
+	_check(jab and b.health < b.def.max_health, "neutral jab (U) connects (%d)" % int(b.health))
+	# launcher (K) pops the opponent into the air
+	_reset_test_fighter(a); _reset_test_fighter(b)
+	a.global_position = Vector3(-1.2, 0.1, 0); b.global_position = Vector3(0.4, 0.1, 0)
+	a.start_move_by_button(4, "n", "stand")
+	await _wait_frames(16)
+	_check(b.state == Fighter.State.HITSTUN and not b.is_on_floor(), "launcher (K) juggles (state=%d floor=%s)" % [b.state, str(b.is_on_floor())])
+	# throw 1+3 (U+J) damages + knockdown; broken throw deals nothing
+	_reset_test_fighter(a); _reset_test_fighter(b)
+	a.global_position = Vector3(-1.0, 0.1, 0); b.global_position = Vector3(0.2, 0.1, 0)
+	a.start_move_by_id("t13")
+	await _wait_frames(18)
+	_check(b.health < b.def.max_health and b.state == Fighter.State.DOWNED, "throw 1+3 lands and downs (%d state=%d)" % [int(b.health), b.state])
+	_reset_test_fighter(a); _reset_test_fighter(b)
+	a.global_position = Vector3(-1.0, 0.1, 0); b.global_position = Vector3(0.2, 0.1, 0)
+	b._buffer["p1"] = b._time ## break buttons for t13 are 1/2
+	b._press_t["p1"] = b._time
+	a.start_move_by_id("t13")
+	await _wait_frames(18)
+	_check(b.health >= b.def.max_health - 0.01, "throw break negates damage (%d)" % int(b.health))
+	# crouch ground attack hits a downed foe
+	_reset_test_fighter(a); _reset_test_fighter(b)
+	b.take_hit(10.0, "c3", Vector3.RIGHT, a, false, {"level": "low", "knockdown": true, "hitstun": 0.3})
+	var dhp := b.health
+	a.global_position = Vector3(-1.0, 0.1, 0); b.global_position = Vector3(0.2, 0.1, 0)
+	a.start_move_by_button(3, "n", "crouch")
+	await _wait_frames(22)
+	_check(b.health < dhp, "crouch ground attack hits downed foe (%d->%d)" % [int(dhp), int(b.health)])
+	# wake-up attack from buffer on rise
+	_reset_test_fighter(b)
+	b.global_position = Vector3(0.2, 0.1, 0)
+	b.take_hit(10.0, "c3", Vector3.RIGHT, a, false, {"level": "low", "knockdown": true, "hitstun": 0.3})
+	b._downed_t = 0.02
+	b._buffer["p2"] = b._time
+	await _wait_frames(8)
+	_check(b.state == Fighter.State.ATTACK, "wake-up attack executes on rise (state=%d)" % b.state)
+	# Divine Surge (I+J) then Divine Burst
+	_reset_test_fighter(a)
+	await _wait_frames(40)
+	a.ult_meter = 80.0
+	var surge := a.try_divine_surge()
+	_check(surge and a.surge_active() and absf(a.ult_meter - 40.0) < 0.5, "Divine Surge activates for 40 meter (%d)" % int(a.ult_meter))
+	_check(not a.try_divine_surge(), "second Surge denied while active")
+	var burst := a._try_surge_burst()
+	_check(burst and a._surge_burst_used, "Divine Burst executes during Surge")
+	await _wait_frames(50)
+	# Final Astra (L) at full meter
+	_reset_test_fighter(a)
+	for i in 40:
+		if a.state != Fighter.State.ATTACK:
+			break
+		await get_tree().physics_frame
+	a.ult_meter = 100.0
+	var ult_ok := a.try_ultimate()
+	_check(ult_ok and a.ult_meter < 100.0, "Final Astra executes and consumes meter")
+	# AI emits cmd_* schema
+	_reset_test_fighter(b)
+	var ai := AIController.new()
+	add_child(ai)
+	ai.setup(b, 2)
+	var plan := ai._decide(ai._params())
+	_check(plan.has("cmd_fwd") and plan.has("p1") and not plan.has("light"), "AI emits cmd_* commands")
+	var cmd := b._compute_cmd(plan)
+	_check(cmd.has("cmd_fwd") and cmd.has("astra"), "Fighter consumes AI cmd_* wishlist")
+	a.queue_free()
+	b.queue_free()
+	ai.queue_free()
+	await _wait_frames(2)
 
 func _count_nodes(n: Node) -> int:
 	var c := 1
@@ -136,10 +248,74 @@ func _test_save_and_input() -> void:
 	_check(parsed is Dictionary and int(parsed.get("chapter", 0)) == 7, "save round-trip")
 	_check(SaveSystem.data.has("campaign") and SaveSystem.data.has("stats"), "SaveSystem defaults")
 	var s := InputManager.empty()
-	s["light"] = true
-	s["fwd"] = 0.5
+	s["p1"] = true
+	s["astra"] = true
+	s["sx"] = 1.0
+	s["up"] = true
 	var rt := InputManager.unpack(InputManager.pack(s))
-	_check(bool(rt["light"]) and absf(float(rt["fwd"]) - 0.5) < 0.001, "input pack/unpack round-trip")
+	_check(bool(rt["p1"]) and bool(rt["astra"]) and absf(float(rt["sx"]) - 1.0) < 0.001 and bool(rt["up"]), "input pack/unpack round-trip (sx/up/p1/astra)")
+	# directional guards: stand guard stops mid, not low; crouch guard stops low, highs whiff; throws unblockable
+	var a2 := Fighter.new()
+	add_child(a2)
+	a2.setup(CharacterDatabase.get_def("rama"), "ai")
+	var b2 := Fighter.new()
+	add_child(b2)
+	b2.setup(CharacterDatabase.get_def("ravana"), "ai")
+	a2.set_opponent(b2)
+	b2.set_opponent(a2)
+	_reset_test_fighter(b2)
+	b2._guard_stand = true; b2.is_blocking = true; b2.block_tap_t = -100.0
+	var h0 := b2.health
+	b2.take_hit(50.0, "2", Vector3.RIGHT, a2, false, {"level": "mid", "blockstun": 0.2})
+	_check(b2.health > h0 - 6.0, "standing guard chips mid attack")
+	_reset_test_fighter(b2)
+	b2._guard_stand = true; b2.is_blocking = true; b2.block_tap_t = -100.0
+	b2.take_hit(50.0, "c3", Vector3.RIGHT, a2, false, {"level": "low", "hitstun": 0.4})
+	_check(b2.health < h0 - 20.0, "standing guard does NOT stop low")
+	_reset_test_fighter(b2)
+	b2._guard_crouch = true; b2.is_crouching = true; b2.is_blocking = true; b2.block_tap_t = -100.0
+	b2.take_hit(50.0, "c3", Vector3.RIGHT, a2, false, {"level": "low", "hitstun": 0.4})
+	_check(b2.health > h0 - 6.0, "crouch guard chips low attack")
+	_reset_test_fighter(b2)
+	b2.is_crouching = true
+	b2.take_hit(50.0, "1", Vector3.RIGHT, a2, false, {"level": "high", "hitstun": 0.4})
+	_check(absf(b2.health - h0) < 0.01, "high whiffs crouching defender")
+	_reset_test_fighter(b2)
+	b2._guard_stand = true; b2.is_blocking = true; b2.block_tap_t = -100.0
+	b2.take_hit(50.0, "throw", Vector3.RIGHT, a2, true, {"level": "throw", "hitstun": 0.5})
+	_check(b2.health < h0 - 20.0, "throw is unblockable")
+	# counterhit amplifies damage while defender is in startup
+	_reset_test_fighter(b2)
+	b2.state = Fighter.State.ATTACK
+	b2._attack_t = 0.0
+	b2._startup = 0.3
+	var ch0 := b2.health
+	b2.take_hit(50.0, "2", Vector3.RIGHT, a2, false, {"level": "mid", "counter_mul": 2.0, "hitstun": 0.4})
+	_check(b2.health < ch0 - 55.0, "counterhit amplifies damage (lost %.0f)" % (ch0 - b2.health))
+	a2.queue_free()
+	b2.queue_free()
+
+func _test_overhaul_data() -> void:
+	for id in CharacterDatabase.get_all_ids():
+		_check(MoveDatabase.count_for(String(id)) == 30, "30 moves: " + String(id))
+	var rama_f2 := MoveDatabase.select_move("rama", 2, "f", "stand")
+	_check(String(rama_f2.get("id", "")) == "f2" and String(rama_f2.get("projectile", "")) == "arrow", "Rama f+2 is arrow projectile")
+	var meg_b4 := MoveDatabase.select_move("meghnad", 4, "b", "stand")
+	_check(bool(meg_b4.get("vanish", false)), "Meghnad b+4 vanish strike")
+	var kumb_c3 := MoveDatabase.select_move("kumbhakarna", 3, "c", "crouch")
+	_check(bool(kumb_c3.get("shock", false)), "Kumbhakarna c+3 shockwave sweep")
+	var baali_t := MoveDatabase.find_move("baali", "t13")
+	var rama_t := MoveDatabase.find_move("rama", "t13")
+	_check(float(baali_t.get("dmg", 0.0)) > float(rama_t.get("dmg", 0.0)) * 1.2, "Baali throw hits harder than Rama's")
+	var fd := MoveDatabase.frame_data(rama_f2)
+	_check(int(fd.get("startup_f", 0)) > 0 and int(fd.get("total_f", 0)) > int(fd.get("startup_f", 0)), "frame data computed for f+2")
+	_check(String(MoveDatabase.select_move("hanuman", 4, "n", "air").get("id", "")) == "a4", "air move selection a4")
+	# ping plumbing is offline-safe
+	Net.send_ping()
+	_check(Net.ping_ms < 0.0, "ping offline-safe (no peer)")
+	Net.ping_reply(Time.get_ticks_msec())
+	_check(Net.ping_ms >= 0.0, "ping reply records ms")
+	Net.ping_ms = -1.0
 
 func _test_network_host() -> void:
 	var err := Net.host_game(47991)

@@ -15,36 +15,41 @@ every model, animation, sound and arena is procedural. No accounts, no paid serv
 
 ## What's in the game
 - **Fight vs Computer** — any of 43 warriors vs any, 5 AI difficulties (Easy→Divine)
-- **Local Multiplayer** — P1 keyboard/pad · P2 arrows+numpad/pad
-- **Online (LAN)** — Host/Join by IP (port 47811), lobby + ready + synced picks, host-authoritative fights
+- **Online (LAN)** — Host/Join by direct IP (port 47811), lobby + ready + synced picks, host-authoritative fights, ping display. Both players use the identical keyboard binding on their own PC (no shared-keyboard 2P, no controllers)
 - **Story Mode** — 10 chapters (Valmiki Ramayana-guided), exploration, dialogue, checkpoints,
   and Tab-wheel warrior switching (Ch.6 Lanka Battlefield is the free-switch demo)
 - **Training / Arcade (5-fight ladder) / Survival waves**
 - **Encyclopedia** — all 43 warriors with bios, specials, ultimates
-- 13 arenas · best-of-3 rounds · combos, parries, grapples, projectiles, ultimates, slow-mo KOs
+- 13 arenas · best-of-3 rounds · 30-move lists per fighter (directionals, strings, throws with
+  breaks, launchers/juggles, wall splats, downed + wake-up attacks), Divine Surge/Burst, Final Astras
 
-## Controls
-| | Player 1 | Player 2 |
-|---|---|---|
-| Move | WASD (A/D sidestep) | Arrows |
-| Light / Heavy | J / K | Numpad 1 / 2 |
-| Special / Secondary | L / E | Numpad 3 / 5 |
-| Ultimate | R (100% meter) | Numpad 6 |
-| Block (tap = parry) | Q | Numpad 0 |
-| Dodge / Jump | Shift / Space | Numpad 4 / Numpad Enter |
-| Story interact / switch | F / Tab (+1/2/3) | — |
+## Controls (identical for both players — vs CPU and LAN)
+| Action | Key |
+|---|---|
+| Move (auto-reverses with sides) | WASD / Arrows |
+| Left punch / Right punch | U / I |
+| Left kick / Right kick | J / K |
+| Throw (1+3) / Throw (2+4) | U+J / I+K |
+| Divine Surge, then Burst in Surge | I+J |
+| Final Astra (full meter) | L |
+| Guard | Hold Back (standing) · Down+Back (crouch) — no block button |
+| Sidestep | Tap W / Tap S · Hold S crouch · Double-tap fwd/back dash · W+dir jump |
+| Pause | Esc |
+| Story: interact / switch warrior | F / Tab |
 
-Gamepads: LB block · RB ultimate · A light · X heavy · Y special · B secondary.
+Rebindable in Settings (bind presets incl. a laptop cluster) + optional alt combo chords
+(J+K Surge · U+K Throw · I+J Throw2) for keyboards with ghosting.
 
 ## Tech map
 `scripts/core` (Game/Save/Audio autoloads, 13-arena DB) · `scripts/characters` (Fighter FSM,
-procedural pivot-rig models, 43-def database, explorer) · `scripts/combat` (match/round/HUD) ·
+procedural pivot-rig models, 43-def database, explorer) · `scripts/combat` (match/round/HUD,
+30-move-per-fighter MoveDatabase) ·
 `scripts/ai` (5-difficulty brain) · `scripts/networking` (ENet LAN) · `scripts/story`
 (10 chapters + switcher) · `scripts/camera` · `scripts/input` · `shaders/divine_aura.gdshader`.
 Swap-in point for future Blender GLBs: `ProceduralModel.animate()` — gameplay never touches meshes.
 
 ## Tests
-`godot --headless res://tests/validation.tscn` (70 checks) · two-process LAN test `tests/lan_loopback.tscn`.
+`godot --headless res://tests/validation.tscn` (139 checks) · two-process LAN test `tests/lan_loopback.tscn`.
 See **BUILD_STATUS.md** (implemented/partial/pending, honestly) and **TEST_REPORT.md** (actual run output).
 
 ## Export to .exe

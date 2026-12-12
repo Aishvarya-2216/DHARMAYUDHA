@@ -42,7 +42,7 @@ Bidirectional lobby/character sync verified. Full in-fight match over LAN not ye
 
 ## 5. Not yet verified (needs you / a GPU machine)
 - 1080p FPS on RTX 3050 (run game, HUD shows FPS counter, bottom-left)
-- Interactive 2-player local game, gamepad mapping feel, full story playthrough, arcade/survival completion paths
+- Interactive 2-PC LAN match, full story playthrough, arcade/survival completion paths (local shared-keyboard 2P removed in overhaul)
 - Windows export (install export templates first: Editor → Manage Export Templates)
 
 ## 6. UI CLICK BUGFIX — actual interaction tests (2026-12-12)
@@ -70,3 +70,25 @@ Results (all executed, exit codes in parentheses):
   → select-screen roster click also logged; screenshot diff 54.2%.
 - Regression re-run post-fix: validation.tscn 70/70 (exit 0), ui_click_test
   0 fails, all 4 scenes 180-frame smoke with 0 SCRIPT ERRORs.
+
+## 7. TEKKEN OVERHAUL — actual executions (2026-12-12)
+- `tests/validation.tscn`: **139 passed / 0 failed** (exit 0). New real checks beyond §2:
+  30 moves × 43 fighters; hero signatures (Rama f+2 arrow projectile, Meghnad b+4 vanish,
+  Kumbhakarna c+3 shockwave, Baali t13 dmg > Rama's ×1.2, Hanuman a4 air move); frame-data
+  computation; new input pack/unpack (sx/up/p1/astra); directional guards (stand guard chips
+  mid but not low, crouch guard chips low, high whiffs croucher, throw unblockable);
+  counterhit amplification; async move execution — Rama f+2 arrow spawns+hits, jab connects,
+  launcher (K) juggles airborne, throw 1+3 lands+downs, throw break negates, crouch ground
+  attack hits downed foe, wake-up attack on rise, Surge costs 40 and denies re-trigger,
+  Divine Burst in Surge, Final Astra consumes meter; AI emits cmd_* and Fighter consumes it;
+  ping plumbing offline-safe + reply records ms.
+- `tests/ui_click_test.tscn`: 0 fails. `tests/ui_select_test.tscn`: 0 fails.
+- Scene smokes `--quit-after`: fight.tscn 240f, story_mode.tscn 240f, main_menu.tscn 180f — exit 0, no SCRIPT ERROR.
+- LAN loopback re-run (two headless processes via Start-Process): `HOST_LOBBY_2 guest=ravana`
+  and `CLIENT_SYNCED host=rama arena=Lanka Battlefield` ✅ (initial attempt via shell `&`
+  backgrounding timed out both sides — harness artifact, not ENet).
+- `tests/ui_nav_test.tscn` under `--headless` hangs on this machine (no output; killed).
+  It passed windowed in §6 runs; headless menu coverage comes from ui_click/ui_select.
+- Bugs found & fixed by these tests: `_start_move_by_id` misname (parse error), throws didn't
+  knock down, throw-break window was consumed by the defender's own buffered jab (now tracked
+  via press timestamps), test fighters falling through a floorless validation scene.

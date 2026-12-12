@@ -1,24 +1,39 @@
 class_name Fighter
 extends CharacterBody3D
-## TEKKEN-STYLE FIGHTER (Sections 4-5). FSM: idle/move/attack/block/dodge/air/
-## hitstun/defeat/victory. CharacterBody3D + gravity, opponent auto-facing,
-## sidestep, buffered inputs, combo chains with damage scaling, hitbox/hurtbox
-## Area3Ds (authoritative strike resolved at active frames, deduped per attack),
-## projectiles, grapples, parry, i-frames, stamina, ultimates, slow-mo hooks.
-## Control modes: player1 | player2 | ai | ally_ai | remote | none | training_dummy
-## Exploration: when exploration_mode, an Explorer child drives movement.
+## TEKKEN-STYLE FIGHTER (combat overhaul). Unified cmd_* command schema:
+## every human/AI/remote source is translated to opponent-relative commands
+##   cmd_fwd (-1 back .. +1 forward, auto-reversed on side switch),
+##   cmd_crouch, cmd_side (tap sidestep), cmd_jump,
+##   cmd_dash_fwd / cmd_dash_back (double-tap), p1/p2/k3/k4 (U/I/J/K), astra (L).
+## Directional guard: hold back = standing guard, down-back = crouch guard,
+## no block button. Moves execute from MoveDatabase (30 per fighter) with
+## startup/active/recovery, height levels, launchers, juggles, throws with
+## breaks, wall bounce/splat, downed + wake-up attacks, Divine Surge (I+J),
+## character Divine Burst during Surge, and Final Astra (L at full meter).
+## Control modes: player1 | player2 | ai | ally_ai | remote | none | training_dummy.
 
 signal health_changed(f: Fighter, current: float, maximum: float)
 signal defeated(f: Fighter)
 signal attacked(f: Fighter, kind: String)
 signal took_hit(f: Fighter, dmg: float, blocked: bool)
 signal input_logged(text: String)
+signal move_started(f: Fighter, move_id: String)
+signal counter_hit(attacker: Fighter, defender: Fighter)
+signal throw_resolved(attacker: Fighter, defender: Fighter, broken: bool)
+signal wall_splat(f: Fighter)
+signal surge_started(f: Fighter)
+signal surge_ended(f: Fighter)
 
-enum State {IDLE, MOVE, ATTACK, BLOCK, DODGE, AIR, HITSTUN, DEFEAT, VICTORY}
+enum State {IDLE, MOVE, ATTACK, BLOCK, DODGE, AIR, HITSTUN, DEFEAT, VICTORY, CROUCH, DOWNED}
+
+const GRAVITY := 24.0
+const BUFFER_TIME := 0.22
+const BTN_KEYS := {1: "p1", 2: "p2", 3: "k3", 4: "k4"}
+const STRING_MAP := {"1>2>4": "s124", "1>2": "s12", "2>4": "s24", "3>4": "s34", "4>4": "s44", "2>1": "s21"}
 
 var def: CharacterDef
 var model: ProceduralModel
-var explorer: Node = null ## ExplorationController child (story mode)
+var explorer: Node = null
 var opponent: Fighter = null
 var control_mode: String = "none"
 var health: float = 1000.0
@@ -27,13 +42,21 @@ var ult_meter: float = 0.0
 var state: int = State.IDLE
 var state_t: float = 0.0
 var is_blocking: bool = false
-var block_tap_t: float = -9.0 ## parry: block pressed within 0.15s before hit
+var block_tap_t: float = -9.0
 var iframes: float = 0.0
-var invisible_t: float = 0.0 ## Meghnad concealment
+var invisible_t: float = 0.0
 var combo_taken: int = 0
 var combo_dealt: int = 0
 var total_damage_dealt: float = 0.0
 var hits_landed: int = 0
+var surge_t: float = 0.0
+var is_crouching: bool = false
+var exploration_mode: bool = false
+var combat_active: bool = true
+var bounds_radius: float = 15.0
+var training_mode: bool = false
+var show_hitboxes: bool = false
+
 var _defeated: bool = false
 var _vel_y: float = 0.0
 var _knockback: Vector3 = Vector3.ZERO
@@ -50,24 +73,46 @@ var _prev_input: Dictionary = {}
 var _cur_input: Dictionary = {}
 var _wishlist: Dictionary = {}
 var _remote_input: Dictionary = {}
-var _buffer: Dictionary = {} ## action -> time buffered
+var _buffer: Dictionary = {}
+var _press_t: Dictionary = {} ## last press timestamp per button (survives buffer consumption; throw-break checks this)
 var _hitbox: Area3D
 var _hurtbox: Area3D
 var _hitbox_mesh: MeshInstance3D
-var _hit_ids: Dictionary = {} ## attack_id -> true (single-hit guarantee)
+var _hit_ids: Dictionary = {}
 var _time: float = 0.0
 var _dash_dir: Vector3 = Vector3.ZERO
 var _dash_t: float = 0.0
-var _grounded_prev: bool = true
 var _counter_stance_t: float = 0.0
-var exploration_mode: bool = false
-var combat_active: bool = true
-var bounds_radius: float = 15.0
-var training_mode: bool = false
-var show_hitboxes: bool = false
-
-const GRAVITY := 24.0
-const BUFFER_TIME := 0.22
+var _pending_damage: float = 0.0
+var _pending_range: float = 2.0
+var _pending_kind: String = ""
+# --- overhaul move-execution state ---
+var _cur_move: Dictionary = {}
+var _move_id: String = ""
+var _startup: float = 0.1
+var _active_f: float = 0.08
+var _recovery: float = 0.25
+var _string_seq: Array = []
+var _queued_move: Dictionary = {}
+var _queued_string_id: String = ""
+var _air_used: Dictionary = {}
+var _surge_burst_used: bool = false
+var _guard_stand: bool = false
+var _guard_crouch: bool = false
+var _blockstun_t: float = 0.0
+var _downed_t: float = 0.0
+var _wake_t: float = 0.0
+var _bounced: bool = false
+var _wall_pending: bool = false
+var _jump_drift: Vector3 = Vector3.ZERO
+var _cur_cmd: Dictionary = {}
+var _prev_cmd: Dictionary = {}
+var _down_prev: bool = false
+var _down_press_t: float = -9.0
+var _up_prev: bool = false
+var _fwd_sign_prev: int = 0
+var _fwd_tap_t: float = -9.0
+var _back_tap_t: float = -9.0
 
 func _ready() -> void:
 	collision_layer = 2
@@ -81,7 +126,6 @@ func setup(p_def: CharacterDef, p_mode: String) -> void:
 	stamina = def.max_stamina
 	ult_meter = 25.0
 	name = def.display_name
-	# collision capsule
 	var col := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.38
@@ -89,7 +133,6 @@ func setup(p_def: CharacterDef, p_mode: String) -> void:
 	col.shape = cap
 	col.position = Vector3(0, 0.95, 0)
 	add_child(col)
-	# hurtbox (monitorable, layer 4)
 	_hurtbox = Area3D.new()
 	_hurtbox.name = "Hurtbox"
 	_hurtbox.collision_layer = 4
@@ -101,7 +144,6 @@ func setup(p_def: CharacterDef, p_mode: String) -> void:
 	_hurtbox.add_child(hc)
 	_hurtbox.set_meta("fighter", self)
 	add_child(_hurtbox)
-	# hitbox (weapon arc in front)
 	_hitbox = Area3D.new()
 	_hitbox.name = "Hitbox"
 	_hitbox.collision_layer = 8
@@ -127,14 +169,15 @@ func setup(p_def: CharacterDef, p_mode: String) -> void:
 	_hitbox_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_hitbox.add_child(_hitbox_mesh)
 	_hitbox.area_entered.connect(_on_hitbox_area)
-	# procedural model
 	model = ProceduralModel.new()
 	add_child(model)
 	model.build(def)
 	_prev_input = InputManager.empty()
 	_cur_input = InputManager.empty()
-	_wishlist = InputManager.empty()
-	_remote_input = InputManager.empty()
+	_cur_cmd = _empty_cmd()
+	_prev_cmd = _empty_cmd()
+	_wishlist = {}
+	_remote_input = {}
 	health_changed.emit(self, health, def.max_health)
 
 func set_opponent(o: Fighter) -> void:
@@ -149,6 +192,9 @@ func set_remote_input(s: Dictionary) -> void:
 func is_defeated() -> bool:
 	return _defeated
 
+func surge_active() -> bool:
+	return surge_t > 0.0
+
 func reset_for_round(pos: Vector3, face_pos: Vector3) -> void:
 	global_position = pos
 	health = def.max_health
@@ -159,10 +205,35 @@ func reset_for_round(pos: Vector3, face_pos: Vector3) -> void:
 	combo_taken = 0
 	combo_dealt = 0
 	_attack_kind = ""
+	_cur_move = {}
+	_move_id = ""
+	_string_seq.clear()
+	_queued_move = {}
+	_buffer.clear()
+	_press_t.clear()
+	surge_t = 0.0
+	_surge_burst_used = false
+	_downed_t = 0.0
+	_wake_t = 0.0
+	_blockstun_t = 0.0
+	_bounced = false
+	_wall_pending = false
+	is_crouching = false
+	_guard_stand = false
+	_guard_crouch = false
+	is_blocking = false
+	_vel_y = 0.0
+	_knockback = Vector3.ZERO
+	_dash_t = 0.0
+	_cur_cmd = _empty_cmd()
+	_prev_cmd = _empty_cmd()
 	_hurtbox.visible = true
+	if _hitbox:
+		_hitbox.monitoring = false
 	if model:
 		model.root.rotation = Vector3.ZERO
 		model.root.position = Vector3.ZERO
+		model.set_aura(false)
 	_face_toward(face_pos)
 	health_changed.emit(self, health, def.max_health)
 
@@ -170,7 +241,7 @@ func _face_toward(p: Vector3) -> void:
 	var d := p - global_position
 	d.y = 0
 	if d.length() > 0.05:
-		rotation.y = atan2(-d.x, -d.z) ## model forward is +Z after -Z? fighter -Z is facing; align -Z to target
+		rotation.y = atan2(-d.x, -d.z)
 
 func facing_dir() -> Vector3:
 	return -global_transform.basis.z
@@ -183,7 +254,7 @@ func _physics_process(delta: float) -> void:
 	iframes = maxf(iframes - delta, 0.0)
 	invisible_t = maxf(invisible_t - delta, 0.0)
 	if model and invisible_t > 0.0:
-		model.visible = (int(_time * 10.0) % 2 == 0) ## concealment flicker (no modulate on Node3D)
+		model.visible = (int(_time * 10.0) % 2 == 0)
 	_counter_stance_t = maxf(_counter_stance_t - delta, 0.0)
 	_combo_window_t = maxf(_combo_window_t - delta, 0.0)
 	if _combo_window_t <= 0.0:
@@ -193,49 +264,73 @@ func _physics_process(delta: float) -> void:
 		_cooldowns[k] = maxf(float(_cooldowns[k]) - delta, 0.0)
 	stamina = minf(stamina + delta * (14.0 if state != State.ATTACK else 5.0), def.max_stamina)
 	ult_meter = minf(ult_meter + delta * 1.1, 100.0)
+	if surge_t > 0.0:
+		surge_t = maxf(surge_t - delta, 0.0)
+		if surge_t <= 0.0:
+			if model and _move_id != "astra":
+				model.set_aura(false)
+			surge_ended.emit(self)
+	_blockstun_t = maxf(_blockstun_t - delta, 0.0)
+	if state == State.DOWNED:
+		_downed_t = maxf(_downed_t - delta, 0.0)
+	if _wake_t > 0.0:
+		_wake_t = maxf(_wake_t - delta, 0.0)
 
 	_cur_input = _read_input()
+	var src_for_cmd := _cur_input
+	_cur_cmd = _compute_cmd(src_for_cmd)
+	_record_presses()
+	for k in _buffer.keys():
+		if _time - float(_buffer[k]) > BUFFER_TIME:
+			_buffer.erase(k)
+
 	if state == State.DEFEAT or state == State.VICTORY:
 		velocity = Vector3.ZERO
 		_apply_gravity_and_move(delta)
 		_animate_model(delta)
+		_prev_input = _cur_input.duplicate(true)
+		_prev_cmd = _cur_cmd.duplicate(true)
 		return
-
-	# input buffering: remember pressed actions briefly
-	for a in ["light", "heavy", "special", "secondary", "ult", "jump", "dodge"]:
-		if _pressed(a):
-			_buffer[a] = _time
-	for k in _buffer.keys():
-		if _time - float(_buffer[k]) > BUFFER_TIME:
-			_buffer.erase(k)
 
 	if exploration_mode and not combat_active:
 		_exploration_step(delta)
 		_animate_model(delta)
 		_prev_input = _cur_input.duplicate(true)
+		_prev_cmd = _cur_cmd.duplicate(true)
 		return
 
-	# opponent auto-facing (Tekken style) when grounded & not attacking/hit
-	if opponent != null and is_instance_valid(opponent) and state in [State.IDLE, State.MOVE, State.BLOCK]:
+	if opponent != null and is_instance_valid(opponent) and state in [State.IDLE, State.MOVE, State.BLOCK, State.CROUCH]:
 		_face_toward(opponent.global_position)
 
 	_handle_state(delta)
 	_apply_gravity_and_move(delta)
-	# clamp to arena
 	var flat := Vector2(global_position.x, global_position.z)
 	if flat.length() > bounds_radius:
 		var c := flat.normalized() * bounds_radius
 		global_position.x = c.x
 		global_position.z = c.y
+		if _wall_pending and state == State.HITSTUN:
+			_wall_pending = false
+			_attack_dur = maxf(_attack_dur, 0.65)
+			state_t = 0.0
+			_vel_y = maxf(_vel_y, 3.5)
+			wall_splat.emit(self)
+			spawn_particles(16, Color(1, 0.75, 0.35), global_position + Vector3(0, 1.3, 0))
+			AudioMan.hit()
 	_animate_model(delta)
 	_prev_input = _cur_input.duplicate(true)
+	_prev_cmd = _cur_cmd.duplicate(true)
+
+# ---------------- input translation ----------------
+func _empty_cmd() -> Dictionary:
+	return {"cmd_fwd": 0.0, "cmd_crouch": false, "cmd_side": 0.0, "cmd_jump": false,
+		"cmd_dash_fwd": false, "cmd_dash_back": false,
+		"p1": false, "p2": false, "k3": false, "k4": false, "astra": false}
 
 func _read_input() -> Dictionary:
 	match control_mode:
-		"player1":
-			return InputManager.p1()
-		"player2":
-			return InputManager.p2()
+		"player1", "player2":
+			return InputManager.keyboard()
 		"ai", "ally_ai", "training_dummy":
 			return _wishlist.duplicate(true) if not _wishlist.is_empty() else InputManager.empty()
 		"remote":
@@ -243,106 +338,309 @@ func _read_input() -> Dictionary:
 		_:
 			return InputManager.empty()
 
-func _pressed(a: String) -> bool:
-	return bool(_cur_input.get(a, false)) and not bool(_prev_input.get(a, false))
+func _compute_cmd(src: Dictionary) -> Dictionary:
+	if src.has("cmd_fwd") or src.has("cmd_crouch") or src.has("cmd_side"):
+		var c := _empty_cmd()
+		for k in c.keys():
+			if src.has(k):
+				c[k] = src[k]
+		return c
+	if src.has("sx"):
+		return _raw_to_cmd(src)
+	return _empty_cmd()
 
-func _buffered(a: String) -> bool:
-	return _buffer.has(a)
+func _camera() -> Camera3D:
+	var n = get_tree().get_first_node_in_group("combat_camera")
+	if n != null and "cam" in n:
+		return n.cam
+	return null
 
-func _consume_buffer(a: String) -> void:
-	_buffer.erase(a)
+func _depth_dir_away() -> Vector3:
+	var cam := _camera()
+	if cam != null:
+		var f := -cam.global_transform.basis.z
+		f.y = 0
+		if f.length() > 0.1:
+			return f.normalized()
+	return Vector3(0, 0, -1)
+
+func _side_sign() -> float:
+	if opponent == null or not is_instance_valid(opponent):
+		return 1.0
+	var to := opponent.global_position - global_position
+	to.y = 0
+	if to.length() < 0.1:
+		return 1.0
+	var right := Vector3.RIGHT
+	var cam := _camera()
+	if cam != null:
+		right = cam.global_transform.basis.x
+		right.y = 0
+		if right.length() < 0.1:
+			right = Vector3.RIGHT
+	return 1.0 if right.normalized().dot(to.normalized()) >= 0.0 else -1.0
+
+func _raw_to_cmd(raw: Dictionary) -> Dictionary:
+	var cmd := _empty_cmd()
+	var sx := clampf(float(raw.get("sx", 0.0)), -1.0, 1.0)
+	var fwd := sx * _side_sign()
+	cmd["cmd_fwd"] = fwd
+	var up := bool(raw.get("up", false))
+	var down := bool(raw.get("down", false))
+	if down and not _down_prev:
+		_down_press_t = _time
+	if not down and _down_prev:
+		var held := _time - _down_press_t
+		if held < 0.18 and held > 0.015:
+			cmd["cmd_side"] = -1.0 ## tap S: sidestep toward camera
+	_down_prev = down
+	var any_btn := bool(raw.get("p1", false)) or bool(raw.get("p2", false)) or bool(raw.get("k3", false)) or bool(raw.get("k4", false))
+	cmd["cmd_crouch"] = down and ((_time - _down_press_t > 0.12) or any_btn)
+	var up_edge := up and not _up_prev
+	_up_prev = up
+	if up_edge:
+		if absf(sx) > 0.3:
+			cmd["cmd_jump"] = true ## W + direction: jump (fwd/back drift)
+		else:
+			cmd["cmd_side"] = 1.0 ## tap W: sidestep into screen
+	var sign_now := 1 if fwd > 0.3 else (-1 if fwd < -0.3 else 0)
+	if sign_now == 1 and _fwd_sign_prev != 1:
+		if _time - _fwd_tap_t < 0.32:
+			cmd["cmd_dash_fwd"] = true
+		_fwd_tap_t = _time
+	if sign_now == -1 and _fwd_sign_prev != -1:
+		if _time - _back_tap_t < 0.32:
+			cmd["cmd_dash_back"] = true
+		_back_tap_t = _time
+	_fwd_sign_prev = sign_now
+	cmd["p1"] = bool(raw.get("p1", false))
+	cmd["p2"] = bool(raw.get("p2", false))
+	cmd["k3"] = bool(raw.get("k3", false))
+	cmd["k4"] = bool(raw.get("k4", false))
+	cmd["astra"] = bool(raw.get("astra", false))
+	return cmd
+
+func _cmd_pressed(key: String) -> bool:
+	return bool(_cur_cmd.get(key, false)) and not bool(_prev_cmd.get(key, false))
+
+func _record_presses() -> void:
+	for btn in [1, 2, 3, 4]:
+		var key := String(BTN_KEYS[btn])
+		if _cmd_pressed(key):
+			_buffer[key] = _time
+			_press_t[key] = _time
+			if state == State.ATTACK:
+				_string_seq.append(btn)
+	if _cmd_pressed("astra"):
+		_buffer["astra"] = _time
+		_press_t["astra"] = _time
+
+func _buffered_key(key: String) -> bool:
+	return _buffer.has(key)
+
+func _buffered_btn(btn: int) -> bool:
+	return _buffer.has(String(BTN_KEYS[btn]))
+
+func _consume_key(key: String) -> void:
+	_buffer.erase(key)
+
+func _chord(ka: String, kb: String) -> bool:
+	return (bool(_cur_cmd.get(ka, false)) and _cmd_pressed(kb)) or (bool(_cur_cmd.get(kb, false)) and _cmd_pressed(ka))
+
+func _alt_combos() -> bool:
+	return bool(Game.settings.get("alt_combos", false)) if Game != null else false
+
+# ---------------- state machine ----------------
+func _update_guards() -> void:
+	var grounded := is_on_floor() or state == State.DOWNED
+	var cf := float(_cur_cmd.get("cmd_fwd", 0.0))
+	is_crouching = bool(_cur_cmd.get("cmd_crouch", false)) and is_on_floor() and state != State.AIR
+	var was_guarding := _guard_stand or _guard_crouch
+	_guard_crouch = grounded and is_crouching and cf < -0.3
+	_guard_stand = grounded and not is_crouching and cf < -0.3
+	is_blocking = _guard_stand or _guard_crouch or state == State.BLOCK
+	if ( _guard_stand or _guard_crouch) and not was_guarding:
+		block_tap_t = _time ## guard-start instant: parry window opens
 
 func _handle_state(delta: float) -> void:
+	_update_guards()
 	match state:
 		State.HITSTUN:
-			if state_t > _attack_dur: ## reuse dur as stun length
-				_set_state(State.IDLE)
+			if state_t > _attack_dur and is_on_floor():
 				combo_taken = 0
+				_bounced = false
+				_set_state(State.IDLE)
+		State.DOWNED:
+			if _downed_t <= 0.0:
+				_rise_from_down()
 		State.ATTACK:
 			_attack_t += delta
-			_update_attack()
-			if _attack_t >= _attack_dur:
-				_set_state(State.IDLE)
+			_update_attack(delta)
+			if state == State.ATTACK:
+				_attack_input()
 		State.DODGE:
-			if state_t > 0.28:
+			if _dash_t <= 0.0:
 				_set_state(State.IDLE)
 		State.BLOCK:
-			is_blocking = bool(_cur_input.get("block", false))
-			if not is_blocking:
+			if _blockstun_t > 0.0:
+				velocity.x = 0; velocity.z = 0
+			elif not (_guard_stand or _guard_crouch):
 				_set_state(State.IDLE)
-			elif _pressed("dodge"):
-				_start_dodge()
+				_action_step(delta)
+			else:
+				_action_step(delta)
 		_:
-			_idle_or_move(delta)
+			_action_step(delta)
 
-	if state in [State.IDLE, State.MOVE]:
-		# block held (edge -> parry window)
-		if _pressed("block"):
-			block_tap_t = _time
-			_set_state(State.BLOCK)
-			is_blocking = true
-			velocity.x = 0; velocity.z = 0
-			return
-		if bool(_cur_input.get("block", false)):
-			_set_state(State.BLOCK)
-			is_blocking = true
-			return
-		# actions (fresh presses or buffered during recovery)
-		if _pressed("ult") or _buffered("ult"):
-			if try_ultimate() and _pressed("ult"):
-				_consume_buffer("ult")
+func _action_step(delta: float) -> void:
+	if state == State.HITSTUN or state == State.DOWNED:
+		return
+	# chords first (throws / surge), then astra, jump, sidestep, dash, buttons
+	var alt := _alt_combos()
+	var throw13 := _chord("p1", "k3") or (alt and _chord("p1", "k4"))
+	var throw24 := _chord("p2", "k4") or (alt and _chord("p2", "k3"))
+	var surge_chord := _chord("p2", "k3") or (alt and _chord("k3", "k4"))
+	if state != State.AIR and not is_crouching:
+		if throw13 or throw24:
+			var mid := "t13" if throw13 else "t24"
+			if start_move_by_id(mid, "stand"):
+				_consume_key("p1"); _consume_key("p2"); _consume_key("k3"); _consume_key("k4")
 				return
-		if _pressed("dodge"):
-			_start_dodge(); return
-		if _pressed("jump") and is_on_floor():
-			_vel_y = 9.5
-			AudioMan.play("jump")
-			_set_state(State.AIR)
+		if surge_chord:
+			_consume_key("p2"); _consume_key("k3"); _consume_key("k4")
+			if surge_active():
+				_try_surge_burst()
+			else:
+				try_divine_surge()
 			return
-		if _pressed("special") or _buffered("special"):
-			if _try_special():
-				_consume_buffer("special"); return
-		if _pressed("secondary") or _buffered("secondary"):
-			if _try_secondary():
-				_consume_buffer("secondary"); return
-		if _pressed("heavy") or _buffered("heavy"):
-			_consume_buffer("heavy")
-			var kind := "heavy"
-			if float(_cur_input.get("fwd", 0.0)) < -0.3:
-				kind = "high"
-			_start_attack(kind)
+	if _cmd_pressed("astra") or _buffered_key("astra"):
+		if try_ultimate():
+			_consume_key("astra")
 			return
-		if _pressed("light") or _buffered("light"):
-			_consume_buffer("light")
-			var lk := "light"
-			if float(_cur_input.get("fwd", 0.0)) < -0.3:
-				lk = "low"
-			_start_attack(lk)
-			return
+		elif _cmd_pressed("astra"):
+			_consume_key("astra")
+	if state == State.AIR:
+		_air_step(delta)
+		return
+	if _dash_t > 0.0:
+		return
+	if bool(_cur_cmd.get("cmd_jump", false)) and is_on_floor() and not _is_attacking():
+		_start_jump()
+		return
+	var cs := float(_cur_cmd.get("cmd_side", 0.0))
+	if absf(cs) > 0.1 and _prev_cmd.get("cmd_side", 0.0) == 0.0 and is_on_floor():
+		_start_sidestep(signf(cs))
+		return
+	if bool(_cur_cmd.get("cmd_dash_fwd", false)):
+		_start_dash(1.0)
+		return
+	if bool(_cur_cmd.get("cmd_dash_back", false)):
+		_start_dash(-1.0)
+		return
+	# single buttons (fresh edge or buffered)
+	for btn in [1, 2, 3, 4]:
+		var key := String(BTN_KEYS[btn])
+		if _cmd_pressed(key) or _buffered_key(key):
+			_consume_key(key)
+			_string_seq = [btn]
+			if start_move_by_button(btn, _current_dir(), _current_stance()):
+				return
+			_string_seq.clear()
+	_idle_or_move(delta)
+
+func _is_attacking() -> bool:
+	return state == State.ATTACK
+
+func _current_dir() -> String:
+	var cf := float(_cur_cmd.get("cmd_fwd", 0.0))
+	if cf > 0.3:
+		return "f"
+	if cf < -0.3:
+		return "b"
+	return "n"
+
+func _current_stance() -> String:
+	if not is_on_floor():
+		return "air"
+	if is_crouching:
+		return "crouch"
+	return "stand"
+
+func _air_step(delta: float) -> void:
+	# airborne drift + air moves (each button once per jump)
+	var cf := float(_cur_cmd.get("cmd_fwd", 0.0))
+	velocity.x = _jump_drift.x + facing_dir().x * cf * 2.0 + _knockback.x
+	velocity.z = _jump_drift.z + facing_dir().z * cf * 2.0 + _knockback.z
+	_knockback = _knockback.move_toward(Vector3.ZERO, delta * 30.0)
+	for btn in [1, 2, 3, 4]:
+		var key := String(BTN_KEYS[btn])
+		if (_cmd_pressed(key) or _buffered_key(key)) and not _air_used.has(btn):
+			_consume_key(key)
+			_air_used[btn] = true
+			_string_seq = [btn]
+			if start_move_by_button(btn, "n", "air"):
+				return
+			_string_seq.clear()
+	if is_on_floor():
+		_set_state(State.IDLE)
+
+func _start_jump() -> void:
+	var cf := float(_cur_cmd.get("cmd_fwd", 0.0))
+	_vel_y = 9.5
+	_jump_drift = facing_dir() * cf * 3.2
+	_air_used.clear()
+	AudioMan.play("jump")
+	_set_state(State.AIR)
+
+func _start_sidestep(s: float) -> void:
+	if stamina < 6.0:
+		return
+	stamina -= 6.0
+	_dash_dir = _depth_dir_away() * s
+	_dash_t = 0.2
+	_set_state(State.DODGE)
+	spawn_particles(5, Color(1, 0.85, 0.4), global_position + Vector3(0, 0.35, 0))
+
+func _start_dash(fwd_sign: float) -> void:
+	var cost := 8.0 if fwd_sign > 0.0 else 10.0
+	if stamina < cost * 0.5:
+		return
+	stamina -= cost
+	_dash_dir = facing_dir() * fwd_sign
+	_dash_t = 0.3
+	if fwd_sign < 0.0:
+		iframes = maxf(iframes, 0.1)
+	_set_state(State.DODGE)
 
 func _idle_or_move(delta: float) -> void:
-	var fwd := float(_cur_input.get("fwd", 0.0))
-	var side := float(_cur_input.get("side", 0.0))
-	var sprint := bool(_cur_input.get("sprint", false)) and stamina > 5.0 and fwd > 0.3
-	if sprint:
-		stamina = maxf(stamina - delta * 12.0, 0.0)
-	var speed := def.move_speed * (1.35 if sprint else 1.0)
+	if not is_on_floor():
+		_vel_y -= GRAVITY * delta
+		return
+	if _dash_t > 0.0:
+		return ## dash velocity applied in _apply_gravity_and_move
+	var cf := float(_cur_cmd.get("cmd_fwd", 0.0))
+	if is_crouching:
+		velocity.x = 0; velocity.z = 0
+		_set_state(State.CROUCH, true)
+		_knockback = _knockback.move_toward(Vector3.ZERO, delta * 30.0)
+		return
+	if state == State.BLOCK and _blockstun_t <= 0.0 and not (_guard_stand or _guard_crouch):
+		_set_state(State.IDLE, true)
+	var speed := def.move_speed * (0.92 if cf < -0.3 else 1.0)
 	if stamina <= 1.0:
 		speed *= 0.55
-	var fdir := facing_dir()
-	var rdir := fdir.cross(Vector3.UP).normalized()
-	if rdir.length() < 0.1:
-		rdir = Vector3.RIGHT
-	var wish := (fdir * fwd + rdir * side)
+	var cs := float(_cur_cmd.get("cmd_side", 0.0))
+	var wish := facing_dir() * cf + _depth_dir_away() * cs * 0.7
 	if wish.length() > 1.0:
 		wish = wish.normalized()
 	velocity.x = wish.x * speed + _knockback.x
 	velocity.z = wish.z * speed + _knockback.z
 	_knockback = _knockback.move_toward(Vector3.ZERO, delta * 30.0)
 	var moving := wish.length() > 0.1 or _knockback.length() > 0.5
-	_set_state(State.MOVE if moving else State.IDLE, true)
-	if not is_on_floor():
-		_vel_y -= GRAVITY * delta
+	if state != State.BLOCK:
+		_set_state(State.MOVE if moving else State.IDLE, true)
+	elif moving:
+		_set_state(State.MOVE, true)
 
 func _set_state(s: int, keep_t: bool = false) -> void:
 	if state != s:
@@ -350,33 +648,537 @@ func _set_state(s: int, keep_t: bool = false) -> void:
 		if not keep_t:
 			state_t = 0.0
 		if s == State.ATTACK:
-			model.set_aura(false) if model else null
+			pass
 
-func _start_dodge() -> void:
-	if stamina < 12.0:
-		return
-	stamina -= 12.0
-	var side := float(_cur_input.get("side", 0.0))
-	if absf(side) < 0.1:
-		side = 1.0 if randf() > 0.5 else -1.0
-	var rdir := facing_dir().cross(Vector3.UP).normalized()
-	if rdir.length() < 0.1:
-		rdir = Vector3.RIGHT
-	_dash_dir = rdir * signf(side)
-	_dash_t = 0.28
-	iframes = maxf(iframes, 0.3)
-	_set_state(State.DODGE)
-	spawn_particles(6, Color(1, 0.85, 0.4), global_position + Vector3(0, 0.4, 0))
-
-func _start_attack(kind: String) -> void:
-	# grapple: heavy at very close range
-	if kind == "heavy" and opponent != null and is_instance_valid(opponent):
-		var d := global_position.distance_to(opponent.global_position)
-		if d < 1.7 and is_on_floor() and opponent.state != State.AIR:
-			_start_attack_internal("grapple", 0.45, def.attack_damage * 1.6, 1.9, 18.0)
+func _rise_from_down() -> void:
+	_set_state(State.CROUCH)
+	_wake_t = 0.25
+	_downed_t = 0.0
+	_bounced = false
+	iframes = maxf(iframes, 0.18)
+	# wake-up attack if a button was buffered while down
+	for btn in [1, 2, 3, 4]:
+		if _buffered_btn(btn):
+			_consume_key(String(BTN_KEYS[btn]))
+			_string_seq = [btn]
+			start_move_by_button(btn, "n", "stand")
 			return
-	var stats := attack_stats(kind)
-	_start_attack_internal(kind, stats["dur"], stats["dmg"], stats["range"], stats["cost"])
+
+# ---------------- move execution ----------------
+func _move_cost(m: Dictionary) -> float:
+	if bool(m.get("astra", false)):
+		return 0.0
+	if bool(m.get("throw", false)):
+		return 10.0
+	if bool(m.get("surge_burst", false)):
+		return 15.0
+	var b = m.get("btn", 1)
+	if b is int:
+		var base: float = [0.0, 3.0, 5.0, 6.0, 8.0][clampi(int(b), 0, 4)]
+		if bool(m.get("launcher", false)):
+			base += 3.0
+		return base
+	return 6.0
+
+func start_move_by_button(btn: int, dir: String = "n", stance: String = "stand") -> bool:
+	if _defeated or state == State.DOWNED:
+		return false
+	var m := MoveDatabase.select_move(String(def.char_id), btn, dir, stance)
+	if m.is_empty():
+		return false
+	return _start_move(m, stance)
+
+func start_move_by_id(mid: String, stance: String = "stand") -> bool:
+	if _defeated or state == State.DOWNED:
+		return false
+	var m := MoveDatabase.find_move(String(def.char_id), mid)
+	if m.is_empty():
+		return false
+	return _start_move(m, stance)
+
+func _start_move(m_in: Dictionary, stance: String) -> bool:
+	var m := m_in.duplicate(true)
+	var cost := _move_cost(m)
+	if stamina < cost * 0.4:
+		return false
+	stamina = maxf(stamina - cost, 0.0)
+	if stance == "crouch":
+		m["ground_hit"] = true
+	_cur_move = m
+	_move_id = String(m.get("id", ""))
+	_attack_kind = String(m.get("anim", "punch_r"))
+	_pending_kind = String(m.get("level", "mid"))
+	_pending_damage = float(m.get("dmg", def.attack_damage))
+	if surge_active() and not bool(m.get("astra", false)):
+		_pending_damage *= 1.15
+	_pending_range = float(m.get("range", def.attack_range))
+	_startup = float(m.get("startup", 0.1))
+	_active_f = float(m.get("active", 0.08))
+	_recovery = float(m.get("recovery", 0.25))
+	_attack_dur = _startup + _active_f + _recovery
+	_attack_t = 0.0
+	_attack_started = false
+	_attack_hit_done = false
+	_attack_id += 1
+	_hit_ids[_attack_id] = false
+	_queued_move = {}
+	_queued_string_id = ""
+	_set_state(State.ATTACK)
+	move_started.emit(self, _move_id)
+	attacked.emit(self, _attack_kind)
+	input_logged.emit(def.display_name + ": " + String(m.get("notation", _move_id)))
+	if bool(m.get("vanish", false)):
+		_do_vanish()
+	if String(m.get("projectile", "")) != "" or bool(m.get("throw", false)) or bool(m.get("shock", false)):
+		AudioMan.shoot() if String(m.get("projectile", "")) != "" else AudioMan.slash()
+	else:
+		AudioMan.slash()
+	return true
+
+func _meta_for_move() -> Dictionary:
+	return {"level": String(_cur_move.get("level", "mid")),
+		"launcher": bool(_cur_move.get("launcher", false)),
+		"knockdown": bool(_cur_move.get("knockdown", false)),
+		"groundbounce": bool(_cur_move.get("groundbounce", false)),
+		"wallbounce": bool(_cur_move.get("wallbounce", false)),
+		"counter_mul": float(_cur_move.get("counter_mul", 1.3)),
+		"hitstun": float(_cur_move.get("hitstun", 0.34)),
+		"blockstun": float(_cur_move.get("blockstun", 0.2)),
+		"pushback": float(_cur_move.get("pushback", 3.0)),
+		"ground_hit": bool(_cur_move.get("ground_hit", false)),
+		"move_id": _move_id}
+
+func _update_attack(delta: float) -> void:
+	if _cur_move.is_empty():
+		return
+	if is_on_floor() and not bool(_cur_move.get("throw", false)):
+		velocity.x = 0; velocity.z = 0
+	elif bool(_cur_move.get("throw", false)) and _attack_t < _startup:
+		velocity.x = facing_dir().x * 1.6
+		velocity.z = facing_dir().z * 1.6
+	if _attack_t < _startup:
+		return
+	if not _attack_started:
+		_attack_started = true
+		_on_move_active_start()
+		if state == State.ATTACK and not _attack_hit_done and _is_melee_move():
+			_hitbox.monitoring = true
+			var cy := 1.25
+			if _pending_kind == "low":
+				cy = 0.7
+			_hitbox.global_position = global_position + facing_dir() * (_pending_range * 0.55) + Vector3(0, cy, 0)
+			_hitbox_mesh.visible = show_hitboxes
+	if _is_melee_move() and not _attack_hit_done and _attack_t < _startup + _active_f:
+		_resolve_strike(false)
+	if _attack_t >= _startup + _active_f:
+		_hitbox.monitoring = false
+		_hitbox_mesh.visible = false
+	if _attack_t >= _attack_dur:
+		_finish_attack()
+
+func _is_melee_move() -> bool:
+	if _cur_move.is_empty():
+		return false
+	if bool(_cur_move.get("throw", false)) or bool(_cur_move.get("shock", false)):
+		return false
+	if String(_cur_move.get("projectile", "")) != "":
+		return false
+	if bool(_cur_move.get("astra", false)) or bool(_cur_move.get("surge_burst", false)):
+		return false
+	return true
+
+func _attack_input() -> void:
+	# string recognition from presses recorded during this attack
+	if _string_seq.size() >= 2 and _move_id != _queued_string_id:
+		var matched := _match_string()
+		if not matched.is_empty() and String(matched.get("id", "")) != _move_id:
+			_queued_move = matched
+			_queued_string_id = String(matched.get("id", ""))
+	# string cancel: landed hit -> next string step cancels recovery tail
+	if not _queued_move.is_empty() and _attack_hit_done and _attack_t >= _startup + _active_f * 0.8:
+		var q := _queued_move
+		_queued_move = {}
+		_start_move(q, _current_stance())
+
+func _match_string() -> Dictionary:
+	for ln in [3, 2]:
+		if _string_seq.size() >= ln:
+			var part: Array = _string_seq.slice(_string_seq.size() - ln)
+			var key := ""
+			for b in part:
+				key += (">" if key != "" else "") + str(b)
+			if STRING_MAP.has(key):
+				return MoveDatabase.find_move(String(def.char_id), String(STRING_MAP[key]))
+	return {}
+
+func _finish_attack() -> void:
+	_hitbox.monitoring = false if is_instance_valid(_hitbox) else null
+	_hitbox_mesh.visible = false if is_instance_valid(_hitbox_mesh) else null
+	if not _queued_move.is_empty():
+		var q := _queued_move
+		_queued_move = {}
+		if _start_move(q, _current_stance()):
+			return
+	for btn in [1, 2, 3, 4]:
+		if _buffered_btn(btn):
+			_consume_key(String(BTN_KEYS[btn]))
+			_string_seq = [btn]
+			if start_move_by_button(btn, _current_dir(), _current_stance()):
+				return
+			_string_seq.clear()
+	_string_seq.clear()
+	_cur_move = {}
+	_move_id = ""
+	_set_state(State.AIR if not is_on_floor() else State.IDLE)
+
+func _on_move_active_start() -> void:
+	var m := _cur_move
+	if bool(m.get("astra", false)):
+		_astra_effect()
+		_attack_hit_done = true
+		return
+	if bool(m.get("surge_burst", false)):
+		_surge_burst_effect(m)
+		_attack_hit_done = true
+		return
+	if bool(m.get("throw", false)):
+		_resolve_throw(m)
+		_attack_hit_done = true
+		return
+	if bool(m.get("shock", false)):
+		_shockwave(_pending_range + 0.9, _pending_damage, "low" if _pending_kind == "low" else "mid")
+		_attack_hit_done = true
+		return
+	var proj := String(m.get("projectile", ""))
+	if proj != "":
+		_fire_projectile_move(proj)
+		_attack_hit_done = true
+		return
+
+func _resolve_strike(is_grapple: bool = false) -> void:
+	if _attack_hit_done or opponent == null or not is_instance_valid(opponent) or opponent._defeated:
+		return
+	var dist := global_position.distance_to(opponent.global_position)
+	var to_opp := opponent.global_position - global_position
+	to_opp.y = 0
+	var ang_ok := true
+	if to_opp.length() > 0.1:
+		ang_ok = facing_dir().dot(to_opp.normalized()) > 0.25
+	if dist <= _pending_range + 0.55 and ang_ok:
+		if _pending_kind == "high" and opponent.is_crouching:
+			return ## highs whiff crouchers
+		_attack_hit_done = true
+		_hit_ids[_attack_id] = true
+		opponent.take_hit(_pending_damage, _move_id, facing_dir(), self, is_grapple, _meta_for_move())
+		_combo_step = mini(_combo_step + 1, 3)
+
+func _on_hitbox_area(area: Area3D) -> void:
+	if not _attack_started or _attack_hit_done or opponent == null:
+		return
+	var p = area.get_parent()
+	if p == opponent:
+		_resolve_strike(false)
+
+func _break_pressed_for(btns: Array) -> bool:
+	for b in btns:
+		var key := String(BTN_KEYS.get(int(b), ""))
+		if key == "":
+			continue
+		if _buffer.has(key) and _time - float(_buffer[key]) < 0.18:
+			return true
+		if _press_t.has(key) and _time - float(_press_t[key]) < 0.2:
+			return true
+		if _cmd_pressed(key):
+			return true
+	return false
+
+func _resolve_throw(m: Dictionary) -> void:
+	if opponent == null or not is_instance_valid(opponent) or opponent._defeated:
+		return
+	var dist := global_position.distance_to(opponent.global_position)
+	var to_opp := opponent.global_position - global_position
+	to_opp.y = 0
+	var ang_ok := facing_dir().dot(to_opp.normalized()) > 0.2 if to_opp.length() > 0.1 else true
+	if dist > _pending_range + 0.6 or not ang_ok or opponent.state == State.DOWNED:
+		return
+	if absf(global_position.y - opponent.global_position.y) > 1.2:
+		return
+	var break_btns: Array = m.get("break_btns", [1, 2])
+	if opponent._break_pressed_for(break_btns):
+		throw_resolved.emit(self, opponent, true)
+		opponent._knockback = facing_dir() * 2.0
+		spawn_particles(8, Color(0.85, 0.9, 1), opponent.global_position + Vector3(0, 1.2, 0))
+		AudioMan.block()
+		return
+	var meta := _meta_for_move()
+	meta["level"] = "throw"
+	meta["knockdown"] = true ## a landed throw puts the foe on the ground
+	opponent.take_hit(_pending_damage, "throw", facing_dir(), self, true, meta)
+	throw_resolved.emit(self, opponent, false)
+	spawn_particles(12, Color(1, 0.8, 0.35), opponent.global_position + Vector3(0, 1.1, 0))
+
+# ---------------- damage / guard / hit reactions ----------------
+func take_hit(raw: float, kind: String, from_dir: Vector3, attacker: Fighter, is_grapple: bool = false, meta: Dictionary = {}) -> bool:
+	if _defeated or iframes > 0.0:
+		return false
+	var level := String(meta.get("level", ""))
+	if level == "":
+		if kind == "low" or kind == "sweep" or kind == "c1" or kind == "c3" or kind == "b3":
+			level = "low"
+		elif kind == "high" or kind == "1" or kind == "b1":
+			level = "high"
+		elif is_grapple or kind.begins_with("throw"):
+			level = "throw"
+		else:
+			level = "mid"
+	if state == State.DOWNED:
+		if bool(meta.get("ground_hit", false)) or kind in ["c1", "c3", "c4"]:
+			var gd := raw * 0.5 * (1.0 - def.defence)
+			_downed_t = maxf(_downed_t, 0.7)
+			spawn_particles(8, Color(1, 0.75, 0.3), global_position + Vector3(0, 0.5, 0))
+			took_hit.emit(self, gd, false)
+			_apply_damage(gd, attacker)
+			return true
+		return false ## grounded normals whiff a downed foe; use a crouching ground attack
+	if level == "high" and is_crouching:
+		return false ## highs whiff vs crouch
+	# counter stance (Baali titan grip / Lakshmana guard): negate + punish, not vs throws
+	if _counter_stance_t > 0.0 and attacker != null and is_instance_valid(attacker) and level != "throw":
+		_counter_stance_t = 0.0
+		spawn_particles(12, Color(1, 0.7, 0.2), global_position + Vector3(0, 1.3, 0))
+		attacker.take_hit(raw * 0.8, "heavy", -from_dir, self)
+		return true
+	var g_stand := _guard_stand or state == State.BLOCK
+	var g_crouch := _guard_crouch
+	var blocked := false
+	if level == "mid":
+		blocked = g_stand or g_crouch
+	elif level == "low":
+		blocked = g_crouch
+	elif level == "high":
+		blocked = g_stand
+	if level == "throw" or kind == "ult":
+		blocked = false
+	var parried := blocked and (_time - block_tap_t < 0.15)
+	if parried:
+		if attacker != null and is_instance_valid(attacker):
+			attacker._enter_hitstun(0.45, -from_dir, 4.0)
+		spawn_particles(10, Color(1, 0.85, 0.3), global_position + Vector3(0, 1.3, 0))
+		AudioMan.block()
+		took_hit.emit(self, 0.0, true)
+		return true
+	if blocked:
+		var chip := raw * 0.1
+		stamina = maxf(stamina - raw * 0.8, 0.0)
+		spawn_particles(6, Color(0.8, 0.85, 1), global_position + Vector3(0, 1.3, 0))
+		AudioMan.block()
+		_knockback = from_dir * (float(meta.get("pushback", 3.0)) * 0.7) * (1.0 - def.knockback_resist)
+		_blockstun_t = float(meta.get("blockstun", 0.2))
+		_set_state(State.BLOCK)
+		took_hit.emit(self, chip, true)
+		_apply_damage(chip, attacker)
+		if stamina <= 0.01 and not training_mode:
+			spawn_particles(10, Color(1, 0.5, 0.3), global_position + Vector3(0, 1.3, 0))
+			_enter_hitstun(0.5, from_dir, 5.0) ## guard crush
+		return true
+	var dmg := raw
+	var is_counter := attacker != null and is_instance_valid(attacker) and state == State.ATTACK and _attack_t < _startup and level != "throw"
+	if is_counter:
+		dmg *= float(meta.get("counter_mul", 1.3))
+		counter_hit.emit(attacker, self)
+	dmg *= (1.0 - def.defence)
+	if combo_taken > 0:
+		dmg *= maxf(1.0 - 0.08 * float(combo_taken), 0.55)
+	combo_taken += 1
+	ult_meter = minf(ult_meter + dmg * 0.12, 100.0)
+	if attacker != null and is_instance_valid(attacker):
+		attacker.ult_meter = minf(attacker.ult_meter + dmg * 0.09, 100.0)
+		attacker.combo_dealt += 1
+		attacker.total_damage_dealt += dmg
+		attacker.hits_landed += 1
+		attacker._combo_window_t = 0.9
+	var hitstun_d := float(meta.get("hitstun", 0.34)) if not meta.is_empty() else (0.5 if kind == "heavy" else 0.34)
+	var push := float(meta.get("pushback", 3.0)) if not meta.is_empty() else 4.0
+	var airborne := not is_on_floor()
+	if bool(meta.get("knockdown", false)):
+		_enter_downed(from_dir, push)
+	elif bool(meta.get("launcher", false)) or (is_counter and bool(meta.get("launcher", false))):
+		_enter_hitstun(hitstun_d + 0.12, from_dir, push)
+		_vel_y = maxf(_vel_y, 7.5) if not airborne else maxf(_vel_y, 3.5)
+	elif bool(meta.get("groundbounce", false)) and airborne and not _bounced:
+		_bounced = true
+		_enter_hitstun(maxf(hitstun_d, 0.4), from_dir, push)
+		_vel_y = 5.5
+	elif bool(meta.get("wallbounce", false)):
+		_wall_pending = true
+		_enter_hitstun(hitstun_d, from_dir, push + 3.0)
+	else:
+		_enter_hitstun(hitstun_d, from_dir, push)
+		if airborne:
+			_vel_y = maxf(_vel_y, 2.0) ## juggle sustain
+	spawn_particles(10 if dmg < 18.0 else 18, Color(1, 0.75, 0.3), global_position + Vector3(0, 1.3, 0))
+	AudioMan.hit()
+	var cam = get_tree().get_first_node_in_group("combat_camera")
+	if cam and cam.has_method("add_shake"):
+		cam.add_shake(0.25 if dmg < 18.0 else 0.5)
+	took_hit.emit(self, dmg, false)
+	_apply_damage(dmg, attacker)
+	return true
+
+func _enter_hitstun(dur: float, from_dir: Vector3, push: float = 7.0) -> void:
+	if _defeated:
+		return
+	_set_state(State.HITSTUN)
+	_attack_dur = dur
+	_attack_t = 0.0
+	_hitbox.monitoring = false if is_instance_valid(_hitbox) else null
+	_hitbox_mesh.visible = false if is_instance_valid(_hitbox_mesh) else null
+	_cur_move = {}
+	_move_id = ""
+	_knockback = from_dir * (push * (1.0 - def.knockback_resist)) + Vector3(0, 0, 0)
+
+func _enter_downed(from_dir: Vector3, push: float) -> void:
+	_set_state(State.DOWNED)
+	_downed_t = 1.15
+	_bounced = false
+	_hitbox.monitoring = false if is_instance_valid(_hitbox) else null
+	_hitbox_mesh.visible = false if is_instance_valid(_hitbox_mesh) else null
+	_cur_move = {}
+	_move_id = ""
+	_knockback = from_dir * (push * (1.0 - def.knockback_resist))
+	if not is_on_floor():
+		_vel_y = minf(_vel_y, -2.0)
+
+func _apply_damage(dmg: float, attacker: Fighter) -> void:
+	if training_mode:
+		health = def.max_health
+		health_changed.emit(self, health, def.max_health)
+		return
+	health = maxf(health - dmg, 0.0)
+	health_changed.emit(self, health, def.max_health)
+	if health <= 0.0 and not _defeated:
+		_defeated = true
+		_set_state(State.DEFEAT)
+		_hitbox.monitoring = false if is_instance_valid(_hitbox) else null
+		AudioMan.ko()
+		defeated.emit(self)
+
+func apply_projectile_damage(t: Fighter, dmg: float, kind: String, from_pos: Vector3) -> void:
+	if t == null or not is_instance_valid(t):
+		return
+	var dir := (t.global_position - from_pos)
+	dir.y = 0
+	if dir.length() < 0.1:
+		dir = facing_dir()
+	else:
+		dir = dir.normalized()
+	t.take_hit(dmg, kind, dir, self, false, {"level": "mid", "hitstun": 0.4, "pushback": 4.0, "counter_mul": 1.2})
+
+# ---------------- divine surge / burst / astra ----------------
+func try_divine_surge() -> bool:
+	if surge_active() or ult_meter < 40.0 or _defeated or state == State.DOWNED:
+		return false
+	ult_meter -= 40.0
+	surge_t = 7.0
+	_surge_burst_used = false
+	if model:
+		model.set_aura(true)
+	surge_started.emit(self)
+	spawn_particles(20, Color(1, 0.85, 0.3), global_position + Vector3(0, 1.3, 0))
+	AudioMan.play("ult", 0.4)
+	return true
+
+func _try_surge_burst() -> bool:
+	if not surge_active() or _surge_burst_used:
+		return false
+	_surge_burst_used = true
+	return start_move_by_id("surge", "stand")
+
+func try_ultimate() -> bool:
+	if ult_meter < 100.0 or _defeated or state == State.DOWNED or state == State.ATTACK:
+		return false
+	if not start_move_by_id("astra", "stand"):
+		return false
+	ult_meter = 0.0
+	AudioMan.ult()
+	slow_motion_pulse(0.35, 0.8)
+	if model:
+		model.set_aura(true)
+	var cam = get_tree().get_first_node_in_group("combat_camera")
+	if cam and cam.has_method("add_shake"):
+		cam.add_shake(0.8)
+	spawn_particles(40, def.secondary_color, global_position + Vector3(0, 1.4, 0))
+	get_tree().create_timer(0.9).timeout.connect(_hide_aura)
+	return true
+
+func _hide_aura() -> void:
+	if model and not surge_active():
+		model.set_aura(false)
+
+func _astra_effect() -> void:
+	attacked.emit(self, "ult")
+	var big := def.attack_damage * 4.0
+	match def.char_id:
+		&"rama": _fire_volley(1, 0.0, "brahmastra", _pending_damage)
+		&"lakshmana": _fire_volley(7, 0.08, "arrow", def.attack_damage * 1.4)
+		&"hanuman": _leap_slam(true)
+		&"sugriva": _dash_flurry(true)
+		&"baali": _shockwave(4.0, big * 0.75, "mid")
+		&"ravana": _fire_volley(10, 0.07, "maya", def.attack_damage * 1.5)
+		&"meghnad": _meghnad_illusion(true); _fire_volley(5, 0.1, "arrow")
+		&"kumbhakarna": _shockwave(5.0, big * 0.8, "mid")
+		_:
+			match def.archetype:
+				"archer": _fire_volley(5, 0.09, "arrow", def.attack_damage * 1.6)
+				"heavy", "gada": _shockwave(4.2, def.attack_damage * 2.6, "mid")
+				"grappler": _dash_flurry(true)
+				"illusion": _fire_volley(6, 0.08, "maya", def.attack_damage * 1.4)
+				_: _dash_flurry(true)
+	spawn_particles(30, def.secondary_color, global_position + Vector3(0, 1.4, 0))
+
+func _surge_burst_effect(m: Dictionary) -> void:
+	var style := MoveDatabase.style_of(def)
+	var sig := String(style.get("surge", ""))
+	match sig:
+		"volley": _fire_volley(3, 0.12, "arrow", _pending_damage * 0.7)
+		"piercing_volley": _fire_volley(5, 0.09, "arrow", _pending_damage * 0.6)
+		"leap_slam": _leap_slam(true)
+		"flurry": _dash_flurry(true)
+		"titan_grip":
+			_counter_stance_t = 1.2
+			if opponent != null and is_instance_valid(opponent) and global_position.distance_to(opponent.global_position) < 2.6:
+				opponent.take_hit(_pending_damage, "heavy", facing_dir(), self)
+		"swordfall": _dash_flurry(true)
+		"illusion_volley": _meghnad_illusion(true); _fire_volley(3, 0.1, "maya", _pending_damage * 0.6)
+		"earthrend": _shockwave(4.2, _pending_damage, "mid")
+		_:
+			match def.archetype:
+				"archer": _fire_volley(3, 0.12, "arrow", _pending_damage * 0.7)
+				"heavy", "gada": _shockwave(3.6, _pending_damage, "mid")
+				"illusion": _meghnad_illusion(true); _fire_volley(3, 0.1, "maya", _pending_damage * 0.6)
+				_: _dash_flurry(true)
+	spawn_particles(24, def.secondary_color, global_position + Vector3(0, 1.3, 0))
+
+func _do_vanish() -> void:
+	if opponent == null or not is_instance_valid(opponent):
+		return
+	invisible_t = 0.5
+	spawn_particles(14, Color(0.7, 0.4, 1), global_position + Vector3(0, 1.2, 0))
+	global_position = opponent.global_position - opponent.facing_dir() * 1.5 + Vector3(0, 0, 0)
+	global_position.y = opponent.global_position.y
+	_face_toward(opponent.global_position)
+	iframes = maxf(iframes, 0.15)
+	spawn_particles(14, Color(0.7, 0.4, 1), global_position + Vector3(0, 1.2, 0))
+
+# ---------------- legacy hero helpers (used by move effects) ----------------
+func cooldown_for(k: String) -> float:
+	return 2.2 if k == "special" else 3.5
+
+func _try_special() -> bool:
+	return start_move_by_button(2, "f", "stand")
+
+func _try_secondary() -> bool:
+	return start_move_by_button(2, "b", "stand")
 
 func attack_stats(kind: String) -> Dictionary:
 	var m := def.attack_damage
@@ -394,296 +1196,14 @@ func attack_stats(kind: String) -> Dictionary:
 			return {"dur": 0.45, "dmg": m * 1.6, "range": 1.9, "cost": 16.0, "startup": 0.12}
 	return {"dur": 0.4, "dmg": m, "range": def.attack_range, "cost": 6.0, "startup": 0.1}
 
-func _start_attack_internal(kind: String, dur: float, dmg: float, rng: float, cost: float) -> void:
-	if stamina < cost * 0.4:
-		return
-	stamina = maxf(stamina - cost, 0.0)
-	_attack_kind = kind
-	_attack_t = 0.0
-	_attack_dur = dur
-	_attack_started = false
-	_attack_hit_done = false
-	_attack_id += 1
-	_hit_ids[_attack_id] = false
-	_pending_damage = dmg
-	_pending_range = rng
-	_pending_kind = kind
-	_set_state(State.ATTACK)
-	attacked.emit(self, kind)
-	if kind == "light" or kind == "heavy" or kind == "grapple":
-		AudioMan.slash()
-	input_logged.emit(_log_name(kind))
-
-var _pending_damage: float = 0.0
-var _pending_range: float = 2.0
-var _pending_kind: String = ""
-
-func _log_name(kind: String) -> String:
-	return def.display_name + ": " + kind + ("" if _combo_step == 0 else " x%d" % (_combo_step + 1))
-
-func _update_attack() -> void:
-	var stats := attack_stats(_attack_kind) if _attack_kind in ["light", "heavy", "high", "low"] else {"startup": 0.12}
-	var startup := float(stats.get("startup", 0.12)) if not _attack_kind in ["special", "ult", "grapple"] else (0.12 if _attack_kind == "grapple" else 0.15)
-	if _attack_t < startup:
-		velocity.x = 0; velocity.z = 0
-		return
-	if not _attack_started:
-		_attack_started = true
-		_hitbox.monitoring = true
-		_hitbox.global_position = global_position + facing_dir() * (_pending_range * 0.55) + Vector3(0, 1.25, 0)
-		_hitbox_mesh.visible = show_hitboxes
-		if _pending_kind == "grapple":
-			_resolve_strike(true)
-		elif _attack_kind in ["special2_charge"]:
-			pass
-	if _attack_t >= startup + 0.14:
-		_hitbox.monitoring = false
-		_hitbox_mesh.visible = false
-
-func _resolve_strike(is_grapple: bool = false) -> void:
-	if _attack_hit_done or opponent == null or not is_instance_valid(opponent) or opponent._defeated:
-		return
-	_attack_hit_done = true
-	_hit_ids[_attack_id] = true
-	var dist := global_position.distance_to(opponent.global_position)
-	var to_opp := (opponent.global_position - global_position)
-	to_opp.y = 0
-	var ang_ok := true
-	if to_opp.length() > 0.1:
-		ang_ok = facing_dir().dot(to_opp.normalized()) > 0.25
-	if dist <= _pending_range + 0.5 and ang_ok:
-		var kd := Vector3.ZERO
-		if _pending_kind == "low":
-			kd = Vector3(0, -1, 0)
-		opponent.take_hit(_pending_damage, _pending_kind, facing_dir(), self, is_grapple)
-		if _pending_kind == "light":
-			_combo_step = mini(_combo_step + 1, 3)
-			_combo_window_t = 0.9
-		elif _pending_kind == "heavy":
-			_combo_step = 0
-
-func _on_hitbox_area(area: Area3D) -> void:
-	if not _attack_started or _attack_hit_done or opponent == null:
-		return
-	var p = area.get_parent()
-	if p == opponent:
-		_resolve_strike(_pending_kind == "grapple")
-
-## Called by Projectile and melee resolution. Returns damage actually dealt.
-func take_hit(raw: float, kind: String, from_dir: Vector3, attacker: Fighter, is_grapple: bool = false) -> bool:
-	if _defeated or iframes > 0.0:
-		return false
-	var parried := false
-	var blocked := false
-	if not is_grapple and kind != "ult":
-		if _time - block_tap_t < 0.15 and is_blocking:
-			parried = true
-		elif is_blocking and state == State.BLOCK:
-			blocked = true
-	var dmg := raw
-	# combo damage scaling on defender side: later hits in a juggle do less
-	if combo_taken > 0:
-		dmg *= maxf(1.0 - 0.08 * float(combo_taken), 0.55)
-	if parried:
-		dmg = 0.0
-		if attacker != null and is_instance_valid(attacker):
-			attacker._enter_hitstun(0.45, -from_dir)
-		spawn_particles(10, Color(1, 0.85, 0.3), global_position + Vector3(0, 1.3, 0))
-		AudioMan.block()
-		took_hit.emit(self, 0.0, true)
-		return true
-	if blocked:
-		dmg = raw * 0.1
-		stamina = maxf(stamina - raw * 0.8, 0.0)
-		spawn_particles(6, Color(0.8, 0.85, 1), global_position + Vector3(0, 1.3, 0))
-		AudioMan.block()
-		_knockback = from_dir * 3.0 * (1.0 - def.knockback_resist)
-		took_hit.emit(self, dmg, true)
-		_apply_damage(dmg, attacker)
-		return true
-	if _counter_stance_t > 0.0 and attacker != null:
-		# Baali/Ravana-style counter stance: negate + punish
-		spawn_particles(12, Color(1, 0.7, 0.2), global_position + Vector3(0, 1.3, 0))
-		attacker.take_hit(raw * 0.8, "heavy", -from_dir, self)
-		return true
-	dmg *= (1.0 - def.defence)
-	if kind == "low" and state == State.BLOCK:
-		dmg *= 1.5 ## lows break guard stance pressure
-	combo_taken += 1
-	ult_meter = minf(ult_meter + dmg * 0.12, 100.0)
-	if attacker != null and is_instance_valid(attacker):
-		attacker.ult_meter = minf(attacker.ult_meter + dmg * 0.09, 100.0)
-		attacker.combo_dealt += 1
-		attacker.total_damage_dealt += dmg
-		attacker.hits_landed += 1
-		attacker._combo_window_t = 0.9
-	_enter_hitstun(0.38 if kind != "heavy" else 0.55, from_dir)
-	spawn_particles(10 if kind != "heavy" else 18, Color(1, 0.75, 0.3), global_position + Vector3(0, 1.3, 0))
-	AudioMan.hit()
-	var cam = get_tree().get_first_node_in_group("combat_camera")
-	if cam and cam.has_method("add_shake"):
-		cam.add_shake(0.25 if kind != "heavy" else 0.5)
-	took_hit.emit(self, dmg, false)
-	_apply_damage(dmg, attacker)
-	return true
-
-func _enter_hitstun(dur: float, from_dir: Vector3) -> void:
-	if _defeated:
-		return
-	_set_state(State.HITSTUN)
-	_attack_dur = dur
-	_attack_t = 0.0
-	_hitbox.monitoring = false
-	_hitbox_mesh.visible = false
-	_knockback = from_dir * (7.0 * (1.0 - def.knockback_resist)) + Vector3(0, 2.0, 0)
-	if _pending_kind == "high":
-		_vel_y = 6.0
-
-func _apply_damage(dmg: float, attacker: Fighter) -> void:
-	if training_mode:
-		health = def.max_health ## training dummy never dies mid-drill
-		health_changed.emit(self, health, def.max_health)
-		return
-	health = maxf(health - dmg, 0.0)
-	health_changed.emit(self, health, def.max_health)
-	if health <= 0.0 and not _defeated:
-		_defeated = true
-		_set_state(State.DEFEAT)
-		_hitbox.monitoring = false
-		AudioMan.ko()
-		defeated.emit(self)
-
-func apply_projectile_damage(t: Fighter, dmg: float, kind: String, from_pos: Vector3) -> void:
-	if t == null or not is_instance_valid(t):
-		return
-	var dir := (t.global_position - from_pos)
-	dir.y = 0
-	if dir.length() < 0.1:
-		dir = facing_dir()
-	else:
-		dir = dir.normalized()
-	t.take_hit(dmg, kind, dir, self)
-
-func _try_special() -> bool:
-	if float(_cooldowns.get("special", 0.0)) > 0.0 or stamina < 18.0:
-		return false
-	stamina -= 18.0
-	_cooldowns["special"] = cooldown_for("special")
-	attacked.emit(self, "special")
-	match def.char_id:
-		&"rama":
-			_fire_volley(3, 0.14, "arrow")
-		&"lakshmana":
-			_fire_volley(5, 0.09, "arrow")
-		&"hanuman":
-			_leap_slam()
-		&"sugriva":
-			_dash_flurry()
-		&"baali":
-			_counter_stance_t = 1.2
-			spawn_particles(10, Color(1, 0.65, 0.2), global_position + Vector3(0, 1, 0))
-		&"ravana":
-			_fire_volley(3, 0.12, "maya")
-		&"meghnad":
-			_meghnad_illusion()
-		&"kumbhakarna":
-			_shockwave(3.2, def.attack_damage * 1.8)
-		_:
-			match def.archetype:
-				"archer": _fire_volley(3, 0.12, "arrow")
-				"grappler": _dash_flurry()
-				"grappler2": _dash_flurry()
-				"illusion": _meghnad_illusion()
-				"heavy": _shockwave(3.0, def.attack_damage * 1.7)
-				"gada": _leap_slam()
-				"spear": _spear_lunge()
-				"agile": _dash_flurry()
-				_: _dash_flurry()
-	_set_state(State.ATTACK)
-	_attack_kind = "special"
-	_attack_t = 0.0
-	_attack_dur = 0.45
-	return true
-
-func _try_secondary() -> bool:
-	if float(_cooldowns.get("secondary", 0.0)) > 0.0 or stamina < 14.0:
-		return false
-	stamina -= 14.0
-	_cooldowns["secondary"] = cooldown_for("secondary")
-	attacked.emit(self, "secondary")
-	match def.char_id:
-		&"rama":
-			_fire_volley(1, 0.0, "charged") ## charged = heavy single arrow
-		&"lakshmana":
-			_counter_stance_t = 1.0
-			spawn_particles(8, Color(0.8, 0.9, 1), global_position + Vector3(0, 1, 0))
-		&"hanuman":
-			_leap_slam()
-		&"baali":
-			_start_attack("grapple")
-			return true
-		&"ravana":
-			_fire_volley(2, 0.1, "maya")
-		&"meghnad":
-			_fire_volley(2, 0.1, "arrow")
-		&"kumbhakarna":
-			_start_attack("grapple")
-			return true
-		_:
-			match def.archetype:
-				"archer": _fire_volley(1, 0.0, "charged")
-				"grappler": _start_attack("grapple"); return true
-				"heavy": _shockwave(2.6, def.attack_damage * 1.4)
-				"illusion": _meghnad_illusion()
-				_: _counter_stance_t = 1.0
-	_set_state(State.ATTACK)
-	_attack_kind = "special"
-	_attack_t = 0.0
-	_attack_dur = 0.4
-	return true
-
-func try_ultimate() -> bool:
-	if ult_meter < 100.0 or _defeated:
-		return false
-	ult_meter = 0.0
-	attacked.emit(self, "ult")
-	AudioMan.ult()
-	slow_motion_pulse(0.35, 0.8)
-	if model:
-		model.set_aura(true)
-	_set_state(State.ATTACK)
-	_attack_kind = "ult"
-	_attack_t = 0.0
-	_attack_dur = 0.9
-	var cam = get_tree().get_first_node_in_group("combat_camera")
-	if cam and cam.has_method("add_shake"):
-		cam.add_shake(0.8)
-	spawn_particles(40, def.secondary_color, global_position + Vector3(0, 1.4, 0))
-	match def.char_id:
-		&"rama": _fire_volley(1, 0.0, "brahmastra", def.attack_damage * 4.0)
-		&"lakshmana": _fire_volley(7, 0.08, "arrow", def.attack_damage * 1.4)
-		&"hanuman": _leap_slam(true)
-		&"sugriva": _dash_flurry(true)
-		&"baali": _shockwave(4.0, def.attack_damage * 3.0)
-		&"ravana": _fire_volley(10, 0.07, "maya", def.attack_damage * 1.5)
-		&"meghnad": _meghnad_illusion(true); _fire_volley(5, 0.1, "arrow")
-		&"kumbhakarna": _shockwave(5.0, def.attack_damage * 3.2)
-		_:
-			match def.archetype:
-				"archer": _fire_volley(5, 0.09, "arrow", def.attack_damage * 1.6)
-				"heavy", "gada": _shockwave(4.2, def.attack_damage * 2.6)
-				"grappler": _dash_flurry(true)
-				"illusion": _fire_volley(6, 0.08, "maya", def.attack_damage * 1.4)
-				_: _dash_flurry(true)
-	get_tree().create_timer(0.9).timeout.connect(_hide_aura)
-	return true
-
-func _hide_aura() -> void:
-	if model:
-		model.set_aura(false)
-
-func cooldown_for(k: String) -> float:
-	return 2.2 if k == "special" else 3.5
+func _fire_projectile_move(proj_kind: String) -> void:
+	AudioMan.shoot()
+	var p := Projectile.new()
+	p.setup(self, opponent, _pending_damage, proj_kind, 30.0)
+	if get_parent() != null:
+		get_parent().add_child(p)
+	p.global_position = global_position + facing_dir() * 1.2 + Vector3(0, 1.35, 0)
+	p.direction = facing_dir()
 
 func _fire_volley(count: int, gap: float, kind: String, dmg_override: float = -1.0) -> void:
 	AudioMan.shoot()
@@ -693,7 +1213,8 @@ func _fire_volley(count: int, gap: float, kind: String, dmg_override: float = -1
 		if kind == "brahmastra":
 			dmg = def.attack_damage * 4.0
 		p.setup(self, opponent, dmg, kind, 30.0 if kind != "brahmastra" else 20.0)
-		get_parent().add_child(p)
+		if get_parent() != null:
+			get_parent().add_child(p)
 		p.global_position = global_position + facing_dir() * 1.2 + Vector3(0, 1.35, 0)
 		p.direction = facing_dir()
 		if i < count - 1:
@@ -718,17 +1239,17 @@ func _leap_slam(big: bool = false) -> void:
 
 func call_delayed_slam(big: bool) -> void:
 	await get_tree().create_timer(0.38).timeout
-	if _defeated:
+	if _defeated or not is_inside_tree():
 		return
-	_shockwave(3.4 if not big else 4.6, def.attack_damage * (2.4 if big else 1.6))
+	_shockwave(3.4 if not big else 4.6, def.attack_damage * (2.4 if big else 1.6), "mid")
 
-func _shockwave(radius: float, dmg: float) -> void:
+func _shockwave(radius: float, dmg: float, level: String = "mid") -> void:
 	spawn_particles(26, Color(0.95, 0.7, 0.35), global_position + Vector3(0, 0.25, 0))
 	AudioMan.hit()
 	if opponent != null and is_instance_valid(opponent):
 		var d := global_position.distance_to(opponent.global_position)
 		if d <= radius and absf(global_position.y - opponent.global_position.y) < 2.5:
-			opponent.take_hit(dmg, "heavy", facing_dir(), self)
+			opponent.take_hit(dmg, "shock", facing_dir(), self, false, {"level": level, "hitstun": 0.45, "pushback": 5.0, "knockdown": level == "low"})
 	var cam = get_tree().get_first_node_in_group("combat_camera")
 	if cam and cam.has_method("add_shake"):
 		cam.add_shake(0.6)
@@ -743,20 +1264,20 @@ func _spear_lunge() -> void:
 func _meghnad_illusion(big: bool = false) -> void:
 	invisible_t = 1.1 if not big else 1.8
 	iframes = maxf(iframes, 0.6)
-	# decoy clone (visual only, fades via tween)
 	var decoy := ProceduralModel.new()
-	get_parent().add_child(decoy)
+	if get_parent() != null:
+		get_parent().add_child(decoy)
 	decoy.global_position = global_position + Vector3(1.5, 0, 0.8)
 	decoy.build(def)
 	decoy.rotation.y = rotation.y
 	var tw := create_tween()
 	tw.tween_property(decoy, "scale", Vector3.ONE * 0.05, 1.2)
 	tw.tween_callback(decoy.queue_free)
-	# teleport to a side position (concealment reposition)
 	if opponent != null and is_instance_valid(opponent):
 		var away := global_position - opponent.global_position
 		away.y = 0
-		global_position += away.normalized() * 2.0 + Vector3(0, 0, 0)
+		if away.length() > 0.1:
+			global_position += away.normalized() * 2.0
 	spawn_particles(16, Color(0.7, 0.4, 1), global_position + Vector3(0, 1.2, 0))
 
 func slow_motion_pulse(scale: float, dur: float) -> void:
@@ -765,6 +1286,8 @@ func slow_motion_pulse(scale: float, dur: float) -> void:
 	Engine.time_scale = 1.0
 
 func spawn_particles(count: int, color: Color, pos: Vector3) -> void:
+	if get_parent() == null:
+		return
 	var p := GPUParticles3D.new()
 	p.amount = count
 	p.lifetime = 0.45
@@ -802,24 +1325,26 @@ func _apply_gravity_and_move(delta: float) -> void:
 		velocity.x = _dash_dir.x * 16.0
 		velocity.z = _dash_dir.z * 16.0
 	if not is_on_floor():
-		_vel_y -= GRAVITY * delta
+		var g := GRAVITY * (0.35 if state == State.HITSTUN else 1.0)
+		_vel_y -= g * delta
+		if state == State.HITSTUN:
+			_vel_y = maxf(_vel_y, -3.0)
 	else:
 		if _vel_y < 0.0:
 			_vel_y = 0.0
 		if state == State.AIR:
 			_set_state(State.IDLE)
+			_air_used.clear()
 			spawn_particles(5, Color(0.9, 0.8, 0.6), global_position + Vector3(0, 0.1, 0))
 	velocity.y = _vel_y
 	move_and_slide()
 
 func _exploration_step(delta: float) -> void:
-	# Delegates locomotion to the Explorer child (story mode, Section 10).
 	if explorer == null:
 		var sc = load("res://scripts/characters/explorer.gd")
 		explorer = sc.new()
 		add_child(explorer)
 	explorer.step(self, _cur_input, delta)
-	# facing = movement heading handled inside explorer
 
 func _animate_model(delta: float) -> void:
 	if model == null:
@@ -828,22 +1353,22 @@ func _animate_model(delta: float) -> void:
 	match state:
 		State.MOVE: sname = "move"
 		State.BLOCK: sname = "block"
+		State.CROUCH: sname = "block" if is_blocking else "crouch"
 		State.HITSTUN: sname = "hit"
+		State.DOWNED: sname = "downed"
 		State.AIR: sname = "air"
 		State.DEFEAT: sname = "defeat"
 		State.VICTORY: sname = "victory"
 		State.ATTACK:
-			sname = "ult" if _attack_kind == "ult" else "attack"
+			sname = "ult" if _move_id == "astra" else "attack"
 		State.DODGE: sname = "move"
 	var spd := Vector2(velocity.x, velocity.z).length()
 	var at := clampf(_attack_t / maxf(_attack_dur, 0.01), 0.0, 1.0) if state == State.ATTACK else 0.0
 	var akind := _attack_kind
-	if akind == "grapple":
-		akind = "grapple"
-	elif _pending_kind == "low":
-		akind = "low"
-	elif _attack_kind == "light":
-		akind = "light"
+	if not _cur_move.is_empty():
+		akind = String(_cur_move.get("anim", _attack_kind))
+		if String(_cur_move.get("projectile", "")) != "":
+			akind = "shoot"
 	model.animate(delta, sname, spd, akind, at, _time)
 	if invisible_t <= 0.0:
 		model.visible = true
