@@ -113,6 +113,10 @@ var _up_prev: bool = false
 var _fwd_sign_prev: int = 0
 var _fwd_tap_t: float = -9.0
 var _back_tap_t: float = -9.0
+# --- modular GLB visual (assets/models/characters/<id>.glb); procedural model remains fallback ---
+var _glb_visual: Node3D = null
+var _glb_anim: AnimationPlayer = null
+var _glb_clip: String = ""
 
 func _ready() -> void:
 	collision_layer = 2
@@ -172,6 +176,7 @@ func setup(p_def: CharacterDef, p_mode: String) -> void:
 	model = ProceduralModel.new()
 	add_child(model)
 	model.build(def)
+	_try_load_glb_visual()
 	_prev_input = InputManager.empty()
 	_cur_input = InputManager.empty()
 	_cur_cmd = _empty_cmd()
@@ -227,6 +232,7 @@ func reset_for_round(pos: Vector3, face_pos: Vector3) -> void:
 	_dash_t = 0.0
 	_cur_cmd = _empty_cmd()
 	_prev_cmd = _empty_cmd()
+	_glb_clip = ""
 	_hurtbox.visible = true
 	if _hitbox:
 		_hitbox.monitoring = false
@@ -1369,6 +1375,9 @@ func _animate_model(delta: float) -> void:
 		akind = String(_cur_move.get("anim", _attack_kind))
 		if String(_cur_move.get("projectile", "")) != "":
 			akind = "shoot"
+	if _glb_visual != null:
+		_animate_glb(sname, akind, spd)
+		return
 	model.animate(delta, sname, spd, akind, at, _time)
 	if invisible_t <= 0.0:
 		model.visible = true
@@ -1376,3 +1385,67 @@ func _animate_model(delta: float) -> void:
 func mark_victory() -> void:
 	if not _defeated:
 		_set_state(State.VICTORY)
+
+# ---------------- modular GLB visual (MPFB-generated models) ----------------
+func _try_load_glb_visual() -> void:
+	if def == null:
+		return
+	var base := "res://assets/models/characters/" + String(def.char_id)
+	if not ResourceLoader.exists(base + ".glb"):
+		return ## no generated model yet: procedural fallback stays visible
+	var packed = load(base + ".glb") as PackedScene
+	if packed == null:
+		push_warning("GLB load failed, using procedural model: " + base + ".glb")
+		return
+	var inst = packed.instantiate()
+	_glb_visual = Node3D.new()
+	_glb_visual.name = "GlbVisual"
+	add_child(_glb_visual)
+	_glb_visual.add_child(inst)
+	var yaw := 0.0
+	if FileAccess.file_exists(base + ".json"):
+		var j = JSON.parse_string(FileAccess.get_file_as_string(base + ".json"))
+		if j is Dictionary:
+			yaw = float(j.get("yaw_offset_rad", 0.0))
+	_glb_visual.rotation.y = yaw
+	model.visible = false
+	_glb_anim = inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	print("[GLB] ", def.char_id, " visual loaded; AnimationPlayer=", _glb_anim != null,
+		" clips=", _glb_anim.get_animation_list() if _glb_anim else [])
+
+func _animate_glb(sname: String, akind: String, spd: float) -> void:
+	if _glb_anim == null:
+		return
+	var clip := ""
+	match sname:
+		"idle": clip = "idle"
+		"move": clip = "dash" if state == State.DODGE else ("run" if spd > 4.5 else "walk")
+		"block": clip = "guard"
+		"crouch": clip = "crouch"
+		"hit": clip = "hit"
+		"air": clip = "air"
+		"defeat": clip = "defeat"
+		"victory": clip = "victory"
+		"attack":
+			if _move_id == "astra":
+				clip = "ult"
+			elif _move_id == "surge":
+				clip = "surge"
+			else:
+				match akind:
+					"punch_l": clip = "punch_l"
+					"kick_l": clip = "kick_l"
+					"kick_r", "low", "sweep": clip = "kick_r"
+					"throw", "grapple": clip = "throw"
+					_: clip = "punch_r"
+	if clip == "" or not _glb_anim.has_animation(clip):
+		return
+	if _glb_clip != clip:
+		_glb_clip = clip
+		_glb_anim.play(clip)
+	if state == State.ATTACK:
+		var anim = _glb_anim.get_animation(clip)
+		if anim != null and anim.length > 0.01:
+			_glb_anim.speed_scale = clampf(anim.length / maxf(_attack_dur, 0.05), 0.5, 2.5)
+	else:
+		_glb_anim.speed_scale = 1.0

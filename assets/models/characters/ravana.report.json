@@ -1,0 +1,83 @@
+{
+  "assets_used": [
+    "skin:middleage_asian_male.mhmat",
+    "clothes:male_casualsuit01.mhclo",
+    "clothes:male_casualsuit02.mhclo",
+    "hair:long01.mhclo",
+    "eyebrow:eyebrow001.mhclo",
+    "eyelashe:eyelashes01.mhclo",
+    "custom:sword-weapon",
+    "custom:TenHeadCrown(10 gold/dark headlets)"
+  ],
+  "assets_missing": [],
+  "warnings": [],
+  "actions": [
+    "idle",
+    "walk",
+    "run",
+    "punch_r",
+    "punch_l",
+    "kick_r",
+    "kick_l",
+    "guard",
+    "crouch",
+    "hit",
+    "air",
+    "dash",
+    "throw",
+    "surge",
+    "ult",
+    "victory",
+    "defeat"
+  ],
+  "character": "ravana",
+  "spec": {
+    "gender": "male",
+    "muscle": 1.0,
+    "weight": 0.75,
+    "height": 0.85,
+    "age": 0.7,
+    "clothes": [],
+    "hair": "long01",
+    "weapon_search": "sword",
+    "weapon_attach": "hand_r",
+    "id": "ravana",
+    "display_name": "Ravana",
+    "faction": "Adharma",
+    "archetype": "swordsman",
+    "weapon_name": "Chandrahara Sword & Astra",
+    "race": "asian",
+    "skin_tint": [
+      0.82,
+      0.7,
+      0.62
+    ],
+    "scale_height": 1.12,
+    "status": "in-progress",
+    "clothes_search": [
+      "suit",
+      "armor",
+      "armour"
+    ],
+    "skin_search": "middleage_asian_male",
+    "ten_head_crown": true,
+    "notes": "Powerful royal physique, towering scale; ten-head crown ornament (custom gold headlets on crown) - full ten modeled heads pending sculpt stage; crimson/black-gold tint.",
+    "clothes_tint": [
+      0.85,
+      0.38,
+      0.32
+    ]
+  },
+  "tint_materials": 7,
+  "facing_blender": [
+    0.0,
+    -1.0,
+    0.0
+  ],
+  "height_m": 2.805,
+  "polygons_pre": 32331,
+  "polygons_post": 32331,
+  "blend_file": "C:\\Users\\aish1\\OneDrive\\Documents\\dharmayudha\\assets\\blender\\ravana.blend",
+  "glb_file": "C:\\Users\\aish1\\OneDrive\\Documents\\dharmayudha\\assets\\models\\characters\\ravana.glb",
+  "glb_bytes": 25664788
+}

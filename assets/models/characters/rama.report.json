@@ -1,0 +1,80 @@
+{
+  "assets_used": [
+    "skin:young_asian_male.mhmat",
+    "clothes:male_casualsuit01.mhclo",
+    "clothes:male_casualsuit02.mhclo",
+    "hair:long01.mhclo",
+    "eyebrow:eyebrow001.mhclo",
+    "eyelashe:eyelashes01.mhclo",
+    "custom:bow-weapon"
+  ],
+  "assets_missing": [],
+  "warnings": [],
+  "actions": [
+    "idle",
+    "walk",
+    "run",
+    "punch_r",
+    "punch_l",
+    "kick_r",
+    "kick_l",
+    "guard",
+    "crouch",
+    "hit",
+    "air",
+    "dash",
+    "throw",
+    "surge",
+    "ult",
+    "victory",
+    "defeat"
+  ],
+  "character": "rama",
+  "spec": {
+    "gender": "male",
+    "muscle": 0.8,
+    "weight": 0.42,
+    "height": 0.58,
+    "age": 0.45,
+    "clothes": [],
+    "hair": "long01",
+    "weapon_search": "bow",
+    "weapon_attach": "hand_r",
+    "id": "rama",
+    "display_name": "Rama",
+    "faction": "Dharma",
+    "archetype": "archer",
+    "weapon_name": "Divine Bow (Kodanda)",
+    "race": "asian",
+    "skin_tint": [
+      0.72,
+      0.8,
+      1.08
+    ],
+    "scale_height": 1.0,
+    "status": "in-progress",
+    "clothes_search": [
+      "suit",
+      "tunic"
+    ],
+    "skin_search": "young_asian_male",
+    "notes": "Blue-toned skin tint multiply; saffron/blue clothing tint via materials; divine bow in right hand.",
+    "clothes_tint": [
+      1.15,
+      0.72,
+      0.3
+    ]
+  },
+  "tint_materials": 7,
+  "facing_blender": [
+    0.0,
+    -1.0,
+    0.0
+  ],
+  "height_m": 1.674,
+  "polygons_pre": 31696,
+  "polygons_post": 31696,
+  "blend_file": "C:\\Users\\aish1\\AppData\\Roaming\\Blender Foundation\\Blender\\5.3\\extensions\\blender_org\\mpfb\\data\\assets\\blender\\rama.blend",
+  "glb_file": "C:\\Users\\aish1\\AppData\\Roaming\\Blender Foundation\\Blender\\5.3\\extensions\\blender_org\\mpfb\\data\\assets\\models\\characters\\rama.glb",
+  "glb_bytes": 25322260
+}
