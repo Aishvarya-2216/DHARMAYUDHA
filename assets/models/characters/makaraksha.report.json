@@ -1,0 +1,87 @@
+{
+  "assets_used": [
+    "skin:middleage_asian_male.mhmat",
+    "clothes:matcreator_mc-scifi-armor_guardian.mhclo",
+    "hair:short01.mhclo",
+    "eyebrow:eyebrow001.mhclo",
+    "eyelashe:eyelashes01.mhclo",
+    "custom:spear-weapon"
+  ],
+  "assets_missing": [],
+  "warnings": [],
+  "actions": [
+    "idle",
+    "walk",
+    "run",
+    "punch_r",
+    "punch_l",
+    "kick_r",
+    "kick_l",
+    "guard",
+    "crouch",
+    "hit",
+    "air",
+    "dash",
+    "throw",
+    "surge",
+    "ult",
+    "victory",
+    "defeat"
+  ],
+  "character": "makaraksha",
+  "spec": {
+    "gender": "male",
+    "muscle": 0.75,
+    "weight": 0.55,
+    "height": 0.6,
+    "age": 0.55,
+    "clothes": [],
+    "hair": "short01",
+    "weapon_search": "spear",
+    "weapon_attach": "hand_r",
+    "id": "makaraksha",
+    "display_name": "Makaraksha",
+    "faction": "Adharma",
+    "archetype": "spear",
+    "weapon_name": "Spear",
+    "race": "asian",
+    "skin_tint": [
+      1.02,
+      0.66,
+      0.55
+    ],
+    "scale_height": 1.0,
+    "status": "spec-ready",
+    "clothes_search": [
+      "armor",
+      "armour",
+      "suit",
+      "robe"
+    ],
+    "skin_search": "middleage_asian_male",
+    "clothes_tint": [
+      0.75,
+      0.45,
+      0.45
+    ]
+  },
+  "tint_materials": 7,
+  "facing_blender": [
+    0.0,
+    -0.9999999403953552,
+    0.0
+  ],
+  "height_m": 1.748,
+  "polygons_pre": 29658,
+  "polygons_post": 29658,
+  "blend_file": "C:\\Users\\aish1\\OneDrive\\Documents\\dharmayudha\\assets\\blender\\makaraksha.blend",
+  "textures_downscaled": [
+    "makaraksha_eyebrow001_png.png",
+    "makaraksha_eyelashes01_png.png",
+    "makaraksha_middleage_lightskinned_male_diffuse2_png.png",
+    "makaraksha_SciFi-Armor_Guardian_MAT_color_jpg.png",
+    "makaraksha_short01_diffuse_png.png"
+  ],
+  "glb_file": "C:\\Users\\aish1\\OneDrive\\Documents\\dharmayudha\\assets\\models\\characters\\makaraksha.glb",
+  "glb_bytes": 5449876
+}

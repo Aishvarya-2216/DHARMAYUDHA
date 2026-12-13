@@ -2,7 +2,7 @@
   "id": "ravana",
   "yaw_offset_rad": -3.141592653589793,
   "height_m": 2.805,
-  "polygons": 32331,
+  "polygons": 31138,
   "actions": [
     "idle",
     "walk",

@@ -1,12 +1,11 @@
 {
   "assets_used": [
     "skin:middleage_asian_male.mhmat",
-    "clothes:male_casualsuit01.mhclo",
-    "clothes:male_casualsuit02.mhclo",
+    "clothes:matcreator_mc-scifi-armor_guardian.mhclo",
     "hair:long01.mhclo",
     "eyebrow:eyebrow001.mhclo",
     "eyelashe:eyelashes01.mhclo",
-    "custom:sword-weapon",
+    "weapon:joepal_crude_sword.mhclo",
     "custom:TenHeadCrown(10 gold/dark headlets)"
   ],
   "assets_missing": [],
@@ -48,24 +47,25 @@
     "weapon_name": "Chandrahara Sword & Astra",
     "race": "asian",
     "skin_tint": [
-      0.82,
-      0.7,
-      0.62
+      1.02,
+      0.66,
+      0.55
     ],
     "scale_height": 1.12,
-    "status": "in-progress",
+    "status": "spec-ready",
     "clothes_search": [
-      "suit",
       "armor",
-      "armour"
+      "armour",
+      "suit",
+      "robe"
     ],
     "skin_search": "middleage_asian_male",
     "ten_head_crown": true,
     "notes": "Powerful royal physique, towering scale; ten-head crown ornament (custom gold headlets on crown) - full ten modeled heads pending sculpt stage; crimson/black-gold tint.",
     "clothes_tint": [
-      0.85,
-      0.38,
-      0.32
+      0.75,
+      0.45,
+      0.45
     ]
   },
   "tint_materials": 7,
@@ -75,9 +75,17 @@
     0.0
   ],
   "height_m": 2.805,
-  "polygons_pre": 32331,
-  "polygons_post": 32331,
+  "polygons_pre": 31138,
+  "polygons_post": 31138,
   "blend_file": "C:\\Users\\aish1\\OneDrive\\Documents\\dharmayudha\\assets\\blender\\ravana.blend",
+  "textures_downscaled": [
+    "ravana_crudesword_png.png",
+    "ravana_eyebrow001_png.png",
+    "ravana_eyelashes01_png.png",
+    "ravana_long01_diffuse_png.png",
+    "ravana_middleage_lightskinned_male_diffuse2_png.png",
+    "ravana_SciFi-Armor_Guardian_MAT_color_jpg.png"
+  ],
   "glb_file": "C:\\Users\\aish1\\OneDrive\\Documents\\dharmayudha\\assets\\models\\characters\\ravana.glb",
-  "glb_bytes": 25664788
+  "glb_bytes": 5899656
 }

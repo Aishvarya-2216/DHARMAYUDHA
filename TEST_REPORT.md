@@ -92,3 +92,12 @@ Results (all executed, exit codes in parentheses):
 - Bugs found & fixed by these tests: `_start_move_by_id` misname (parse error), throws didn't
   knock down, throw-break window was consumed by the defender's own buffered jab (now tracked
   via press timestamps), test fighters falling through a floorless validation scene.
+
+## AAA character upgrade runs (2026-12-12)
+- MPFB pack installer: 47/48 packs installed, 1 failed (haireditor 404 both mirrors) — see EXTERNAL_REPO_AUDIT.md.
+- Batch generation: python tools/character_pipeline/generate_all.py --force rama,ravana -> 42 ok + 1 skipped-existing (hanuman test), 0 failed; jatayu regenerated once with skin after report showed missing skin. ~15s/character.
+- Godot import: headless --import completed after moving audit clones out of project (initial stall was editor importing the 23 GB Rocketbox clone). First import attempt killed early left 16 GLB .scn conversions missing -> fixed by completing import; glb_all rerun green.
+- tests/glb_all_test.tscn (headless): 43 passed, 0 failed — every fighter loads GLB visual + AnimationPlayer + 17 clips + head/hand_r skeleton bones. Exit 0.
+- tests/validation.tscn (headless): RESULT 139 passed, 0 failed. Exit 0. (UID-fallback warnings for extracted GLB textures only; ObjectDB leak warning at exit pre-existing.)
+- Windowed screenshots (tests/glb_shot_test.tscn, glb_shot_test2.tscn at 1280x720): Rama vs Ravana facing dot=1.00/0.99, punch_l clip plays; Hanuman vs Kumbhakarna facing dot=1.00/1.00 at idle (earlier -0.88 reading was mid-run-stride toe/foot measurement artifact). PNGs saved to %TEMP%/kilo/glb_shot.png and glb_shot2.png.
+- FPS: momentary windowed readings 50-60 fps during screenshot tests only — NOT a benchmark; 1080p performance on target RTX 3050 remains to be measured interactively.

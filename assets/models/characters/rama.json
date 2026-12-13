@@ -2,7 +2,7 @@
   "id": "rama",
   "yaw_offset_rad": -3.141592653589793,
   "height_m": 1.674,
-  "polygons": 31696,
+  "polygons": 24470,
   "actions": [
     "idle",
     "walk",

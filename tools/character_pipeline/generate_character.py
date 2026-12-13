@@ -382,39 +382,194 @@ def build_fallback_weapon(kind, arm, bone, fwd, up):
         bpy.ops.object.convert(target='MESH')
         obj.data.materials.append(make_material("BowWoodGold", (0.45, 0.28, 0.08), metallic=0.55, roughness=0.4))
         objs.append(obj)
-    else:  # sword fallback
-        bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.045, radius2=0.0, depth=0.85)
-        blade = bpy.context.active_object
-        blade.name = "SwordBlade"
-        blade.scale = (1.0, 0.35, 1.0)
-        bpy.ops.object.transform_apply(scale=True)
-        blade.data.materials.append(make_material("BladeSteel", (0.75, 0.78, 0.82), metallic=1.0, roughness=0.25))
-        bpy.ops.mesh.primitive_cube_add(size=0.16)
-        guard = bpy.context.active_object
-        guard.name = "SwordGuard"
-        guard.scale = (1.4, 0.35, 0.35)
-        bpy.ops.object.transform_apply(scale=True)
-        guard.data.materials.append(make_material("GuardGold", (0.85, 0.62, 0.18), metallic=1.0, roughness=0.3))
-        bpy.ops.mesh.primitive_cylinder_add(radius=0.022, depth=0.18)
-        grip = bpy.context.active_object
-        grip.name = "SwordGrip"
-        grip.data.materials.append(make_material("GripDark", (0.12, 0.08, 0.06), roughness=0.8))
-        for o in (blade, guard, grip):
-            objs.append(o)
+    else:  # sword / spear / axe / mace fallbacks (joined into one mesh)
+        steel = make_material("BladeSteel", (0.75, 0.78, 0.82), metallic=1.0, roughness=0.25)
+        gold = make_material("GuardGold", (0.85, 0.62, 0.18), metallic=1.0, roughness=0.3)
+        wood = make_material("ShaftWood", (0.35, 0.22, 0.10), roughness=0.75)
+        parts = []
+        if kind == "sword":
+            bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.045, radius2=0.0, depth=0.85)
+            blade = bpy.context.active_object; blade.name = "SwordBlade"
+            blade.scale = (1.0, 0.35, 1.0); bpy.ops.object.transform_apply(scale=True)
+            blade.data.materials.append(steel); parts.append(blade)
+            bpy.ops.mesh.primitive_cube_add(size=0.16)
+            guard = bpy.context.active_object; guard.name = "SwordGuard"
+            guard.scale = (1.4, 0.35, 0.35); bpy.ops.object.transform_apply(scale=True)
+            guard.data.materials.append(gold); parts.append(guard)
+            bpy.ops.mesh.primitive_cylinder_add(radius=0.022, depth=0.18)
+            grip = bpy.context.active_object; grip.name = "SwordGrip"
+            grip.data.materials.append(make_material("GripDark", (0.12, 0.08, 0.06), roughness=0.8)); parts.append(grip)
+            joined_name, rot = "ChandraharaSword", (math.radians(95), 0, 0)
+        elif kind == "spear":
+            bpy.ops.mesh.primitive_cylinder_add(radius=0.025, depth=1.7)
+            shaft = bpy.context.active_object; shaft.name = "SpearShaft"
+            shaft.data.materials.append(wood); parts.append(shaft)
+            bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=0.05, radius2=0.0, depth=0.38)
+            tip = bpy.context.active_object; tip.name = "SpearTip"; tip.location.z = 1.02
+            tip.data.materials.append(steel); parts.append(tip)
+            joined_name, rot = "Spear", (math.radians(90), 0, 0)
+        elif kind == "axe":
+            bpy.ops.mesh.primitive_cylinder_add(radius=0.03, depth=1.05)
+            shaft = bpy.context.active_object; shaft.name = "AxeShaft"
+            shaft.data.materials.append(wood); parts.append(shaft)
+            bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.30, radius2=0.05, depth=0.12)
+            head = bpy.context.active_object; head.name = "AxeHead"
+            head.location = (0.22, 0, 0.42); head.rotation_euler = (0, math.radians(90), 0)
+            head.scale = (1.0, 1.0, 0.35); bpy.ops.object.transform_apply(scale=True)
+            head.data.materials.append(steel); parts.append(head)
+            joined_name, rot = "ParashuAxe", (math.radians(90), 0, 0)
+        else:  # mace / gada / club
+            bpy.ops.mesh.primitive_cylinder_add(radius=0.028, depth=0.55)
+            shaft = bpy.context.active_object; shaft.name = "MaceShaft"
+            shaft.data.materials.append(wood); parts.append(shaft)
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.11)
+            head = bpy.context.active_object; head.name = "MaceHead"; head.location.z = 0.36
+            head.data.materials.append(gold); parts.append(head)
+            for i in range(6):
+                a = i * math.pi / 3.0
+                bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=0.03, radius2=0.0, depth=0.09)
+                spike = bpy.context.active_object; spike.name = f"MaceSpike{i}"
+                spike.location = (math.cos(a) * 0.13, math.sin(a) * 0.13, 0.36)
+                spike.rotation_euler = (math.radians(90), 0, -a)
+                spike.data.materials.append(steel); parts.append(spike)
+            joined_name, rot = "GadaMace", (math.radians(95), 0, 0)
         bpy.ops.object.select_all(action='DESELECT')
-        for o in objs:
+        for o in parts:
             o.select_set(True)
-        bpy.context.view_layer.objects.active = blade
+        bpy.context.view_layer.objects.active = parts[0]
         bpy.ops.object.join()
         joined = bpy.context.active_object
-        joined.name = "ChandraharaSword"
+        joined.name = joined_name
         joined.location = hand + fwd * 0.22
-        joined.rotation_euler = (math.radians(95), 0, 0)
+        joined.rotation_euler = rot
         objs = [joined]
     for o in objs:
         bind_to_bone(o, arm, "hand_r" if bone == "hand_r" else "hand_l")
     REPORT["assets_used"].append(f"custom:{kind}-weapon")
     log("fallback weapon built:", kind)
+
+
+def build_tail(arm, fwd, up):
+    """Vanara tail: tapered bezier tube from pelvis sweeping back and up, bound to pelvis."""
+    base = eval_bone_head(arm, "pelvis")
+    curve = bpy.data.curves.new("TailCurve", 'CURVE')
+    curve.dimensions = '3D'
+    curve.bevel_depth = 0.045
+    curve.bevel_resolution = 3
+    curve.taper_object = None
+    spline = curve.splines.new('BEZIER')
+    pts = [base, base - fwd * 0.35 - up * 0.25, base - fwd * 0.55 + up * 0.05, base - fwd * 0.60 + up * 0.45]
+    spline.bezier_points.add(len(pts) - 1)
+    for bp, co in zip(spline.bezier_points, pts):
+        bp.co = co
+        bp.handle_left_type = bp.handle_right_type = 'AUTO'
+        bp.radius = 1.0
+    obj = bpy.data.objects.new("VanaraTail", curve)
+    bpy.context.collection.objects.link(obj)
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.convert(target='MESH')
+    obj.data.materials.append(make_material("TailFur", (0.42, 0.30, 0.18), roughness=0.95))
+    bind_to_bone(obj, arm, "pelvis")
+    REPORT["assets_used"].append("custom:VanaraTail")
+    log("tail built at pelvis", tuple(round(v, 2) for v in base))
+
+
+def build_wings(arm, fwd, up):
+    """Jatayu: two large feather-fan wings bound to spine_03, swept back/up."""
+    center = eval_bone_head(arm, "spine_03")
+    side = fwd.cross(up).normalized()
+    feather = make_material("WingFeather", (0.48, 0.34, 0.18), roughness=0.9)
+    dark = make_material("WingDark", (0.25, 0.18, 0.10), roughness=0.9)
+    objs = []
+    for sgn, nm in ((1, "WingR"), (-1, "WingL")):
+        for i in range(5):
+            t = i / 4.0
+            bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=0.09, radius2=0.0, depth=0.85)
+            f = bpy.context.active_object
+            f.name = f"{nm}Feather{i}"
+            pos = center + side * (sgn * (0.25 + t * 0.55)) - fwd * (0.15 + t * 0.35) + up * (0.12 + (1 - t) * 0.25)
+            f.location = pos
+            f.rotation_euler = (math.radians(55), 0, sgn * math.radians(-50 - t * 25))
+            f.scale = (1.0, 0.35, 1.0)
+            bpy.ops.object.transform_apply(scale=True)
+            f.data.materials.append(feather if i % 2 == 0 else dark)
+            objs.append(f)
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.join()
+    joined = bpy.context.active_object
+    joined.name = "JatayuWings"
+    bind_to_bone(joined, arm, "spine_03")
+    REPORT["assets_used"].append("custom:JatayuWings(10 feather cones)")
+    log("wings built at spine_03")
+
+
+def build_extra_heads(arm, fwd, up, count=2):
+    """Trishira etc: extra modelled heads beside the main head, bound to head."""
+    head_pos = eval_bone_head(arm, "head")
+    side = fwd.cross(up).normalized()
+    skin = make_material("ExtraHeadSkin", (0.55, 0.38, 0.30), roughness=0.7)
+    gold = make_material("ExtraHeadGold", (0.85, 0.62, 0.18), metallic=1.0, roughness=0.32)
+    objs = []
+    for i in range(count):
+        sgn = 1 if i % 2 == 0 else -1
+        lane = (i // 2) + 1
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=14, ring_count=10, radius=0.11)
+        h = bpy.context.active_object
+        h.name = f"ExtraHead{i}"
+        h.location = head_pos + side * (sgn * 0.17 * lane) + up * 0.03 + fwd * 0.02
+        h.scale = (1.0, 1.15, 1.0)
+        bpy.ops.object.transform_apply(scale=True)
+        bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=0.055, radius2=0.0, depth=0.13)
+        c = bpy.context.active_object
+        c.name = f"ExtraHeadCrown{i}"
+        c.location = h.location + up * 0.15
+        for o, m in ((h, skin), (c, gold)):
+            o.data.materials.append(m)
+            objs.append(o)
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.join()
+    joined = bpy.context.active_object
+    joined.name = "ExtraHeads"
+    bind_to_bone(joined, arm, "head")
+    REPORT["assets_used"].append(f"custom:ExtraHeads({count})")
+    log("extra heads built:", count)
+
+
+def downscale_textures(root, cid):
+    """Resize every image used by scene materials (diffuse <=1024, normal-ish <=512),
+    write runtime copies under assets/textures/characters/, repoint datablocks."""
+    out_dir = os.path.join(root, "assets", "textures", "characters")
+    os.makedirs(out_dir, exist_ok=True)
+    done = []
+    for img in list(bpy.data.images):
+        if img.size[0] == 0 or img.size[1] == 0:
+            continue
+        name = img.name.lower()
+        limit = 512 if ("normal" in name or "bump" in name or "rough" in name) else 1024
+        w, h = img.size
+        scale = min(1.0, limit / max(w, h))
+        if scale < 1.0:
+            img.scale(max(1, int(w * scale)), max(1, int(h * scale)))
+        safe = "".join(c if c.isalnum() or c in "_-" else "_" for c in img.name)
+        if not safe.lower().endswith(".png"):
+            safe += ".png"
+        dest = os.path.join(out_dir, f"{cid}_{safe}")
+        try:
+            img.filepath_raw = dest
+            img.file_format = 'PNG'
+            img.save()
+            done.append(os.path.basename(dest))
+        except Exception as e:
+            REPORT["warnings"].append(f"texture downscale save failed {img.name}: {e}")
+    REPORT["textures_downscaled"] = done
+    log("textures downscaled:", len(done))
 
 
 def count_tris(objs):
@@ -516,7 +671,10 @@ def main():
             log("asset FAILED", label, path, e)
             return None
 
-    for kw in spec.get("clothes_search", []):
+    added_clothes = False
+    for kw in (spec.get("clothes_search") or []):
+        if added_clothes:
+            break
         cands = []
         for aroot in roots:
             base = os.path.join(aroot, "clothes")
@@ -532,10 +690,12 @@ def main():
                             continue
                         cands.append(os.path.join(dirpath, f))
         cands.sort(key=lambda p: (0 if os.path.basename(p).lower().startswith("male_") else 1, p))
-        for p in cands[:2]:
+        for p in cands[:1]:
             _co = add_asset(p, "Clothes", "clothes")
-            if _co is not None and spec.get("clothes_tint"):
-                apply_tint_to_object(_co, spec["clothes_tint"], "clothes")
+            if _co is not None:
+                added_clothes = True
+                if spec.get("clothes_tint"):
+                    apply_tint_to_object(_co, spec["clothes_tint"], "clothes")
     if spec.get("hair"):
         p = find_asset(roots, "hair", spec["hair"], ".mhclo")
         if p:
@@ -569,11 +729,28 @@ def main():
                 weapon_obj.location += (hand - center) + fwd * 0.12
                 bind_to_bone(weapon_obj, arm, wat)
         if weapon_obj is None:
-            kind = "bow" if "bow" in wsearch else "sword"
+            if "bow" in wsearch:
+                kind = "bow"
+            elif "spear" in wsearch:
+                kind = "spear"
+            elif "axe" in wsearch:
+                kind = "axe"
+            elif "mace" in wsearch or "club" in wsearch or "gada" in wsearch:
+                kind = "mace"
+            else:
+                kind = "sword"
             build_fallback_weapon(kind, arm, wat, fwd, up)
 
     if spec.get("ten_head_crown"):
         build_ten_head_crown(arm, fwd, up)
+    if spec.get("tail"):
+        build_tail(arm, fwd, up)
+    if spec.get("wings"):
+        build_wings(arm, fwd, up)
+    if spec.get("extra_heads"):
+        build_extra_heads(arm, fwd, up, int(spec["extra_heads"]))
+    if spec.get("ten_heads"):
+        build_extra_heads(arm, fwd, up, 9)
 
     # scale height for giants (armature-level, exported with model)
     sh = float(spec.get("scale_height", 1.0))
@@ -595,8 +772,8 @@ def main():
             height_m = max(height_m, w.z)
     REPORT["height_m"] = round(height_m, 3)
     REPORT["polygons_pre"] = polys
-    if polys > 70000:
-        ratio = max(0.15, 65000.0 / polys)
+    if polys > 45000:
+        ratio = max(0.12, 40000.0 / polys)
         for o in mesh_objs:
             if o.name.startswith(cid) or True:
                 mod = o.modifiers.new("DecimateFit", 'DECIMATE')
@@ -616,16 +793,17 @@ def main():
     blend_path = os.path.abspath(os.path.join(root, "assets", "blender", cid + ".blend"))
     os.makedirs(os.path.dirname(blend_path), exist_ok=True)
     log("blend target:", repr(blend_path), "cwd:", os.getcwd())
-    try:
-        bpy.ops.file.pack_all()
-    except Exception as e:
-        REPORT["warnings"].append(f"pack_all failed: {e}")
+    # NOTE: blend intentionally NOT packed (keeps editable source small and
+    # referencing the installed MPFB texture library); downscaled runtime
+    # copies are written to assets/textures/characters/ below for the GLB.
     try:
         bpy.ops.wm.save_as_mainfile(filepath=blend_path, check_existing=False, relative_remap=False)
     except TypeError:
         bpy.ops.wm.save_as_mainfile(filepath=blend_path, check_existing=False)
     REPORT["blend_file"] = blend_path
     log("saved blend", blend_path, os.path.getsize(blend_path))
+
+    downscale_textures(root, cid)
 
     # export GLB
     out_dir = os.path.join(root, "assets", "models", "characters")

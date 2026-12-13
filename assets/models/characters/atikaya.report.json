@@ -1,0 +1,87 @@
+{
+  "assets_used": [
+    "skin:middleage_asian_male.mhmat",
+    "clothes:matcreator_mc-scifi-armor_guardian.mhclo",
+    "hair:short01.mhclo",
+    "eyebrow:eyebrow001.mhclo",
+    "eyelashe:eyelashes01.mhclo",
+    "custom:mace-weapon"
+  ],
+  "assets_missing": [],
+  "warnings": [],
+  "actions": [
+    "idle",
+    "walk",
+    "run",
+    "punch_r",
+    "punch_l",
+    "kick_r",
+    "kick_l",
+    "guard",
+    "crouch",
+    "hit",
+    "air",
+    "dash",
+    "throw",
+    "surge",
+    "ult",
+    "victory",
+    "defeat"
+  ],
+  "character": "atikaya",
+  "spec": {
+    "gender": "male",
+    "muscle": 1.0,
+    "weight": 0.9,
+    "height": 0.8,
+    "age": 0.55,
+    "clothes": [],
+    "hair": "short01",
+    "weapon_search": "club",
+    "weapon_attach": "hand_r",
+    "id": "atikaya",
+    "display_name": "Atikaya",
+    "faction": "Adharma",
+    "archetype": "heavy",
+    "weapon_name": "Spear & Bow",
+    "race": "asian",
+    "skin_tint": [
+      1.02,
+      0.66,
+      0.55
+    ],
+    "scale_height": 1.28,
+    "status": "spec-ready",
+    "clothes_search": [
+      "armor",
+      "armour",
+      "suit",
+      "robe"
+    ],
+    "skin_search": "middleage_asian_male",
+    "clothes_tint": [
+      0.75,
+      0.45,
+      0.45
+    ]
+  },
+  "tint_materials": 7,
+  "facing_blender": [
+    0.0,
+    -1.0,
+    0.0
+  ],
+  "height_m": 2.627,
+  "polygons_pre": 29787,
+  "polygons_post": 29787,
+  "blend_file": "C:\\Users\\aish1\\OneDrive\\Documents\\dharmayudha\\assets\\blender\\atikaya.blend",
+  "textures_downscaled": [
+    "atikaya_eyebrow001_png.png",
+    "atikaya_eyelashes01_png.png",
+    "atikaya_middleage_lightskinned_male_diffuse2_png.png",
+    "atikaya_SciFi-Armor_Guardian_MAT_color_jpg.png",
+    "atikaya_short01_diffuse_png.png"
+  ],
+  "glb_file": "C:\\Users\\aish1\\OneDrive\\Documents\\dharmayudha\\assets\\models\\characters\\atikaya.glb",
+  "glb_bytes": 5480792
+}

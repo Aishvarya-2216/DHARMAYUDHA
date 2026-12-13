@@ -1,0 +1,88 @@
+{
+  "assets_used": [
+    "skin:young_asian_male.mhmat",
+    "clothes:rehmanpolanski_viking_tunic.mhclo",
+    "hair:short01.mhclo",
+    "eyebrow:eyebrow001.mhclo",
+    "eyelashe:eyelashes01.mhclo",
+    "weapon:culturalibre_wooden_bow.mhclo"
+  ],
+  "assets_missing": [],
+  "warnings": [],
+  "actions": [
+    "idle",
+    "walk",
+    "run",
+    "punch_r",
+    "punch_l",
+    "kick_r",
+    "kick_l",
+    "guard",
+    "crouch",
+    "hit",
+    "air",
+    "dash",
+    "throw",
+    "surge",
+    "ult",
+    "victory",
+    "defeat"
+  ],
+  "character": "bharata",
+  "spec": {
+    "gender": "male",
+    "muscle": 0.75,
+    "weight": 0.45,
+    "height": 0.55,
+    "age": 0.5,
+    "clothes": [],
+    "hair": "short01",
+    "weapon_search": "bow",
+    "weapon_attach": "hand_r",
+    "id": "bharata",
+    "display_name": "Bharata",
+    "faction": "Dharma",
+    "archetype": "archer",
+    "weapon_name": "Bow",
+    "race": "asian",
+    "skin_tint": [
+      1.05,
+      0.92,
+      0.82
+    ],
+    "scale_height": 1.0,
+    "status": "spec-ready",
+    "clothes_search": [
+      "tunic",
+      "robe",
+      "monk_robe",
+      "suit"
+    ],
+    "skin_search": "young_asian_male",
+    "clothes_tint": [
+      1.05,
+      0.95,
+      0.8
+    ]
+  },
+  "tint_materials": 7,
+  "facing_blender": [
+    0.0,
+    -1.0,
+    0.0
+  ],
+  "height_m": 1.697,
+  "polygons_pre": 24255,
+  "polygons_post": 24255,
+  "blend_file": "C:\\Users\\aish1\\OneDrive\\Documents\\dharmayudha\\assets\\blender\\bharata.blend",
+  "textures_downscaled": [
+    "bharata_bow_png.png",
+    "bharata_eyebrow001_png.png",
+    "bharata_eyelashes01_png.png",
+    "bharata_short01_diffuse_png.png",
+    "bharata_TUNIC_Viking_png.png",
+    "bharata_young_lightskinned_male_diffuse3_png.png"
+  ],
+  "glb_file": "C:\\Users\\aish1\\OneDrive\\Documents\\dharmayudha\\assets\\models\\characters\\bharata.glb",
+  "glb_bytes": 5752124
+}

@@ -1,0 +1,86 @@
+{
+  "assets_used": [
+    "skin:young_asian_male.mhmat",
+    "clothes:rehmanpolanski_viking_tunic.mhclo",
+    "hair:short01.mhclo",
+    "eyebrow:eyebrow001.mhclo",
+    "eyelashe:eyelashes01.mhclo",
+    "custom:VanaraTail"
+  ],
+  "assets_missing": [],
+  "warnings": [],
+  "actions": [
+    "idle",
+    "walk",
+    "run",
+    "punch_r",
+    "punch_l",
+    "kick_r",
+    "kick_l",
+    "guard",
+    "crouch",
+    "hit",
+    "air",
+    "dash",
+    "throw",
+    "surge",
+    "ult",
+    "victory",
+    "defeat"
+  ],
+  "character": "gavaksha",
+  "spec": {
+    "gender": "male",
+    "muscle": 0.65,
+    "weight": 0.35,
+    "height": 0.5,
+    "age": 0.5,
+    "clothes": [],
+    "hair": "short01",
+    "weapon_search": "",
+    "weapon_attach": "",
+    "id": "gavaksha",
+    "display_name": "Gavaksha",
+    "faction": "Dharma",
+    "archetype": "agile",
+    "weapon_name": "Fists",
+    "race": "asian",
+    "skin_tint": [
+      0.62,
+      0.48,
+      0.36
+    ],
+    "scale_height": 1.0,
+    "status": "spec-ready",
+    "clothes_search": [
+      "tunic",
+      "shirt"
+    ],
+    "skin_search": "young_asian_male",
+    "tail": true,
+    "clothes_tint": [
+      0.9,
+      0.75,
+      0.55
+    ]
+  },
+  "tint_materials": 7,
+  "facing_blender": [
+    0.0,
+    -0.9999999403953552,
+    0.0
+  ],
+  "height_m": 1.645,
+  "polygons_pre": 24249,
+  "polygons_post": 24249,
+  "blend_file": "C:\\Users\\aish1\\OneDrive\\Documents\\dharmayudha\\assets\\blender\\gavaksha.blend",
+  "textures_downscaled": [
+    "gavaksha_eyebrow001_png.png",
+    "gavaksha_eyelashes01_png.png",
+    "gavaksha_short01_diffuse_png.png",
+    "gavaksha_TUNIC_Viking_png.png",
+    "gavaksha_young_lightskinned_male_diffuse3_png.png"
+  ],
+  "glb_file": "C:\\Users\\aish1\\OneDrive\\Documents\\dharmayudha\\assets\\models\\characters\\gavaksha.glb",
+  "glb_bytes": 5363976
+}

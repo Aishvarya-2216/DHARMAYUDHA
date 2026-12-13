@@ -1,0 +1,87 @@
+{
+  "assets_used": [
+    "skin:young_asian_male.mhmat",
+    "clothes:rehmanpolanski_viking_tunic.mhclo",
+    "hair:short01.mhclo",
+    "eyebrow:eyebrow001.mhclo",
+    "eyelashe:eyelashes01.mhclo",
+    "custom:mace-weapon",
+    "custom:VanaraTail"
+  ],
+  "assets_missing": [],
+  "warnings": [],
+  "actions": [
+    "idle",
+    "walk",
+    "run",
+    "punch_r",
+    "punch_l",
+    "kick_r",
+    "kick_l",
+    "guard",
+    "crouch",
+    "hit",
+    "air",
+    "dash",
+    "throw",
+    "surge",
+    "ult",
+    "victory",
+    "defeat"
+  ],
+  "character": "kesari",
+  "spec": {
+    "gender": "male",
+    "muscle": 0.95,
+    "weight": 0.65,
+    "height": 0.6,
+    "age": 0.5,
+    "clothes": [],
+    "hair": "short01",
+    "weapon_search": "mace",
+    "weapon_attach": "hand_r",
+    "id": "kesari",
+    "display_name": "Kesari",
+    "faction": "Dharma",
+    "archetype": "gada",
+    "weapon_name": "Gada",
+    "race": "asian",
+    "skin_tint": [
+      0.62,
+      0.48,
+      0.36
+    ],
+    "scale_height": 1.0,
+    "status": "spec-ready",
+    "clothes_search": [
+      "tunic",
+      "shirt"
+    ],
+    "skin_search": "young_asian_male",
+    "tail": true,
+    "clothes_tint": [
+      0.9,
+      0.75,
+      0.55
+    ]
+  },
+  "tint_materials": 7,
+  "facing_blender": [
+    0.0,
+    -1.0,
+    0.0
+  ],
+  "height_m": 1.771,
+  "polygons_pre": 24421,
+  "polygons_post": 24421,
+  "blend_file": "C:\\Users\\aish1\\OneDrive\\Documents\\dharmayudha\\assets\\blender\\kesari.blend",
+  "textures_downscaled": [
+    "kesari_eyebrow001_png.png",
+    "kesari_eyelashes01_png.png",
+    "kesari_short01_diffuse_png.png",
+    "kesari_TUNIC_Viking_png.png",
+    "kesari_young_lightskinned_male_diffuse3_png.png"
+  ],
+  "glb_file": "C:\\Users\\aish1\\OneDrive\\Documents\\dharmayudha\\assets\\models\\characters\\kesari.glb",
+  "glb_bytes": 5397848
+}

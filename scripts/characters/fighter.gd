@@ -1027,6 +1027,13 @@ func take_hit(raw: float, kind: String, from_dir: Vector3, attacker: Fighter, is
 	var cam = get_tree().get_first_node_in_group("combat_camera")
 	if cam and cam.has_method("add_shake"):
 		cam.add_shake(0.25 if dmg < 18.0 else 0.5)
+	if cam and cam.has_method("add_impact"):
+		var impact := 0.15 if dmg < 18.0 else 0.3
+		if is_counter:
+			impact += 0.2
+		if bool(meta.get("launcher", false)) or bool(meta.get("knockdown", false)):
+			impact += 0.25
+		cam.add_impact(minf(impact, 0.85), self)
 	took_hit.emit(self, dmg, false)
 	_apply_damage(dmg, attacker)
 	return true
@@ -1113,6 +1120,8 @@ func try_ultimate() -> bool:
 	var cam = get_tree().get_first_node_in_group("combat_camera")
 	if cam and cam.has_method("add_shake"):
 		cam.add_shake(0.8)
+	if cam and cam.has_method("add_impact"):
+		cam.add_impact(0.6, self)
 	spawn_particles(40, def.secondary_color, global_position + Vector3(0, 1.4, 0))
 	get_tree().create_timer(0.9).timeout.connect(_hide_aura)
 	return true
@@ -1259,6 +1268,8 @@ func _shockwave(radius: float, dmg: float, level: String = "mid") -> void:
 	var cam = get_tree().get_first_node_in_group("combat_camera")
 	if cam and cam.has_method("add_shake"):
 		cam.add_shake(0.6)
+	if cam and cam.has_method("add_impact"):
+		cam.add_impact(0.35, opponent)
 
 func _spear_lunge() -> void:
 	_dash_dir = facing_dir()
