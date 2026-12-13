@@ -34,7 +34,14 @@ pipeline work (new files only under `tools/unreal_pipeline/` and
 4. ❌ **Rig + export one optimized character — BLOCKED (B1 below).**
    `export_character.py` written and executed twice (headless Cmd + GUI
    editor); produced **zero export files** (verified empty export dir).
-   Nothing is claimed as generated.
+   Nothing is claimed as generated. A second, local-only attempt
+   (`export_geometry_local.py`: assembly build → geometry → FBX, skipping
+   cloud steps) also failed deterministically:
+   `Error: MetaHuman Character 'rama_mh' not ready for assembly: Character
+   is not rigged.` followed by the same SlateApplication assertion crash in
+   `export_geometry`. So assembly/geometry export cannot bypass auto-rig,
+   and the export library crashes under `-run=pythonscript` commandlets
+   (SlateApplication missing) even when launched from the GUI binary.
 5. ⏳ **Blender conversion** — `tools/character_pipeline/convert_metahuman.py`
    written (FBX → merge → scale to MPFB target height → automatic-weights
    skin to existing game_engine armature/17 actions = retarget route →
@@ -59,11 +66,15 @@ pipeline work (new files only under `tools/unreal_pipeline/` and
   session exists for the editor on this machine; a human must sign in once
   (Epic Launcher / editor account / device-code activation).
 - Consequence: auto-rig (cloud) and hi-res texture download cannot run
-  scripted until the user completes that one interactive sign-in.
+  scripted until the user completes that one interactive sign-in. Assembly
+  requires a rigged character, so there is no local-only bypass (proven by
+  the `export_geometry_local.py` attempt above).
 - **Unblock procedure (once):** sign in to Epic in the editor/Launcher, then
-  re-run:
-  `powershell -File tools\unreal_pipeline\run_unreal_python.ps1 -Script export_character.py -EnvJsonFile <rama_export_env.json>`
-  (env example kept at `%TEMP%\kilo\rama_export_env.json`), then
+  run the export inside the GUI editor (Slate present —
+  `Tools ▸ Execute Python Script…` on `export_character.py`, or
+  `UnrealEditor.exe <uproject> -ExecutePythonScript=<path>`), with env
+  `DHARMA_CHAR_ID=rama`, `DHARMA_EXPORT_DIR=C:/Users/aish1/AppData/Local/Temp/kilo/ue_exports/rama`
+  (examples kept at `%TEMP%\kilo\rama_export_env.json`), then
   `blender --background --python tools/character_pipeline/convert_metahuman.py -- --id rama --root <repo> --fbx-dir %TEMP%\kilo\ue_exports\rama`.
 - VRAM note: customization/probe runs peaked ~5.3 GB RAM (system), no GPU
   OOM observed; auto-rig is cloud-side, so the 4 GB RTX 3050 is not the
@@ -100,4 +111,5 @@ convert_metahuman.py writes `<id>_mh.glb` separately so the fallback live
 - `tools/unreal_pipeline/customize_character.py` + `manifests/{rama,ravana}.json`
 - `tools/unreal_pipeline/create_character.py` — blank MetaHumanCharacter factory creation
 - `tools/unreal_pipeline/export_character.py` — auto-rig → textures → geometry/DCC export
+- `tools/unreal_pipeline/export_geometry_local.py` — local-only attempt (assembly→geometry→FBX); proven blocked by unrigged-character prerequisite
 - `tools/character_pipeline/convert_metahuman.py` — FBX→GLB converter (retarget via existing rig)
