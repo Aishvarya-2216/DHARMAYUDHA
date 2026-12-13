@@ -1,0 +1,11 @@
+{
+  "char_id": "ravana",
+  "source_asset": "/Game/ravana",
+  "work_asset": "/Game/Dharmayudha/ravana_mh",
+  "display_name": "Ravana (MetaHuman)",
+  "notes": "NOT YET CREATED in the UE project (only /Game/rama exists). Create via create_character.py (MetaHumanCharacterFactoryNew) after Rama UE export validates, per execution order. Regal imposing build: taller/broader constraints; skin deeper/redder than Rama. Ten-headed crown + sword remain Blender/Godot-side custom geometry (tools/character_pipeline), unchanged.",
+  "skin": {"u": 0.34, "v": 0.47, "roughness": 0.55, "body_texture_index": 2, "face_texture_index": 3, "show_top_underwear": true},
+  "body_constraints_cm": {"Height": 190.0, "Chest": 118.0, "Waist": 96.0, "Bicep": 40.0, "Across Shoulder": 52.0},
+  "reference": "assets/references/characters/ravana.png",
+  "godot_spec": "tools/character_pipeline/characters.json"
+}
