@@ -1,4 +1,6 @@
 extends Node3D
+
+const GlbVisual = preload("res://scripts/characters/glb_visual.gd")
 ## CHARACTER SELECT (Section 3/7): 43 selectable fighters, format filters
 ## (Dharma vs Adharma / Free / Mirror), 13 arenas, 5 difficulties, LAN lobby
 ## (host/join/ready/sync), live 3D previews of P1 vs P2, bios & combos.
@@ -13,8 +15,8 @@ var selected_diff: int = 2
 var selected_format: String = "Dharma vs Adharma"
 var mode: String = "cpu"
 
-var preview1: ProceduralModel
-var preview2: ProceduralModel
+var preview1: Node3D
+var preview2: Node3D
 var bio_label: Label
 var warn_label: Label
 var grid: GridContainer
@@ -59,10 +61,12 @@ func _build_scene() -> void:
 	add_child(sun)
 	var built := ArenaBuilder.build("Ayodhya", 0.7)
 	add_child(built["root"])
-	preview1 = ProceduralModel.new(); add_child(preview1)
-	preview1.position = Vector3(-3.2, 0.1, 0); preview1.rotation.y = deg_to_rad(90)
-	preview2 = ProceduralModel.new(); add_child(preview2)
-	preview2.position = Vector3(3.2, 0.1, 0); preview2.rotation.y = deg_to_rad(-90)
+	# Preview holders: _refresh_previews() swaps GLB visuals (or procedural
+	# fallback) into these fixed transforms. Face +X / -X (see GlbVisual).
+	preview1 = Node3D.new(); add_child(preview1)
+	preview1.position = Vector3(-3.2, 0.1, 0); preview1.rotation.y = PI
+	preview2 = Node3D.new(); add_child(preview2)
+	preview2.position = Vector3(3.2, 0.1, 0); preview2.rotation.y = 0.0
 	var cam := Camera3D.new()
 	cam.position = Vector3(0, 2.4, 10.5)
 	cam.rotation = Vector3(deg_to_rad(-9), 0, 0)
@@ -72,17 +76,33 @@ func _build_scene() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	if preview1:
-		preview1.animate(delta, "idle", 0.0, "", 0.0, _t)
-	if preview2:
-		preview2.animate(delta, "idle", 0.0, "", 0.0, _t + 1.7)
+	if preview1 and preview1.has_meta("procedural"):
+		(preview1 as ProceduralModel).animate(delta, "idle", 0.0, "", 0.0, _t)
+	if preview2 and preview2.has_meta("procedural"):
+		(preview2 as ProceduralModel).animate(delta, "idle", 0.0, "", 0.0, _t + 1.7)
 
 func _refresh_previews() -> void:
-	preview1.build(CharacterDatabase.get_def(sel_p1))
+	_swap_preview(preview1, sel_p1)
 	var p2id := sel_p1 if selected_format == "Mirror Match" else sel_p2
-	preview2.build(CharacterDatabase.get_def(p2id))
+	_swap_preview(preview2, p2id)
 	_update_bio(sel_p2 if selecting_p2 else sel_p1)
 	_update_mirror_lock()
+
+## Replace a preview holder's child with the upgraded GLB visual for the
+## character (procedural puppet only if no GLB exists). GLB idle self-plays.
+func _swap_preview(holder: Node3D, char_id: String) -> void:
+	for c in holder.get_children():
+		c.queue_free()
+	var vis := GlbVisual.create(char_id)
+	if vis == null:
+		var proc := ProceduralModel.new()
+		proc.build(CharacterDatabase.get_def(char_id))
+		proc.set_meta("procedural", true)
+		holder.add_child(proc)
+		holder.set_meta("procedural", true)
+	else:
+		holder.add_child(vis)
+		holder.remove_meta("procedural")
 
 func _update_mirror_lock() -> void:
 	for id in _char_buttons.keys():

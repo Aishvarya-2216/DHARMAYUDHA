@@ -1,12 +1,14 @@
 extends Node3D
+
+const GlbVisual = preload("res://scripts/characters/glb_visual.gd")
 ## MAIN MENU (Section 2): animated 3D backdrop — Rama vs Ravana procedural
 ## models facing off in Ayodhya court, orbiting camera, gold/saffron/crimson UI.
 ## Options: Fight vs CPU, Online (LAN) MP, Story, Training, Arcade,
 ## Survival, Encyclopedia, Settings, Exit. (No shared-keyboard 2P: both
 ## online players use the identical WASD+U/I/J/K/L binding on their own PC.)
 
-var rama_model: ProceduralModel
-var ravana_model: ProceduralModel
+var rama_model: Node3D
+var ravana_model: Node3D
 var cam_pivot: Node3D
 var _encyclopedia: PanelContainer
 var _settings_panel: PanelContainer
@@ -51,17 +53,26 @@ func _build_scene() -> void:
 	add_child(rim)
 	var built := ArenaBuilder.build("Ayodhya", float(Game.settings.get("particles", 1.0)))
 	add_child(built["root"])
-	# Rama left (gold/saffron), Ravana right (crimson) facing each other
-	rama_model = ProceduralModel.new()
+	# Rama left (gold/saffron), Ravana right (crimson) facing each other.
+	# Upgraded MPFB GLB models when available; procedural puppets are fallback.
+	rama_model = GlbVisual.create("rama")
+	if rama_model == null:
+		var _proc := ProceduralModel.new()
+		_proc.build(CharacterDatabase.get_def("rama"))
+		_proc.set_meta("procedural", true)
+		rama_model = _proc
 	add_child(rama_model)
-	rama_model.build(CharacterDatabase.get_def("rama"))
 	rama_model.position = Vector3(-3.4, 0.1, 0)
-	rama_model.rotation.y = deg_to_rad(90)
-	ravana_model = ProceduralModel.new()
+	rama_model.rotation.y = PI ## face +X toward Ravana (see GlbVisual facing note)
+	ravana_model = GlbVisual.create("ravana")
+	if ravana_model == null:
+		var _proc2 := ProceduralModel.new()
+		_proc2.build(CharacterDatabase.get_def("ravana"))
+		_proc2.set_meta("procedural", true)
+		ravana_model = _proc2
 	add_child(ravana_model)
-	ravana_model.build(CharacterDatabase.get_def("ravana"))
 	ravana_model.position = Vector3(3.4, 0.1, 0)
-	ravana_model.rotation.y = deg_to_rad(-90)
+	ravana_model.rotation.y = 0.0 ## face -X toward Rama
 	# braziers
 	for x in [-6.0, 6.0]:
 		var b := MeshInstance3D.new()
@@ -86,10 +97,10 @@ func _build_scene() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	if rama_model:
-		rama_model.animate(delta, "idle", 0.0, "", 0.0, _t)
-	if ravana_model:
-		ravana_model.animate(delta, "idle", 0.0, "", 0.0, _t * 0.9 + 2.0)
+	if rama_model and rama_model.has_meta("procedural"):
+		(rama_model as ProceduralModel).animate(delta, "idle", 0.0, "", 0.0, _t)
+	if ravana_model and ravana_model.has_meta("procedural"):
+		(ravana_model as ProceduralModel).animate(delta, "idle", 0.0, "", 0.0, _t * 0.9 + 2.0)
 	if cam_pivot:
 		cam_pivot.rotation.y = sin(_t * 0.14) * 0.22
 		cam_pivot.rotation.x = sin(_t * 0.1) * 0.03
