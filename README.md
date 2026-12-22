@@ -36,3 +36,7 @@ Import project.godot in Godot 4.7.2, wait for texture imports, then press F5. Ru
 The fighters and their embedded weapons, materials and animations were supplied for this project. Confirm third-party model, animation and weapon redistribution rights before public release. Lanka uses a generated backdrop based on the supplied reference. The floor uses Stone Tiles 02 from Poly Haven (CC0, https://polyhaven.com/a/stone_tiles_02). Cinzel is licensed under the SIL Open Font License in OFL.txt. Godot license and third-party notices are included.
 
 This prototype includes CPU matches and training in one arena. The palace and mountains are painted scenery behind a 3D floor. Contact uses approximate gameplay volumes, without per-bone collisions. Throws and hit reactions reuse supplied clips. Special effects and camera zoom are preliminary. No online, story, arcade ladder, additional roster, orchestral score or voice acting is included.
+
+## Graphical verification on Windows
+
+See [the Windows test runner](tools/WINDOWS_QA.md) for Godot detection, real Forward+ windows, four graphics presets, three rounds per run, hardware telemetry and a separate gameplay recording pass. The tests require execution on the Windows PC. Cloud software-renderer captures do not establish RTX 3050 performance.

@@ -12,3 +12,9 @@ external_repositories/
 # Texture PNGs Godot extracts next to GLBs on import (embedded in the .glb)
 /assets/models/characters/*.png
 /assets/models/characters/*.png.import
+
+# Local graphical QA results
+/qa-results/
+/evidence/*.png
+/evidence/*.avi
+/evidence/*.mp4

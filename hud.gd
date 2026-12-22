@@ -156,8 +156,12 @@ func _draw():
 			if g.flash_time > 0:
 				line(g.flash, 960, 276, 43, GOLD, true, true)
 			for f in g.units:
-				if f.move != "" and WarriorMoves[f.move][4] in [0, 2.45, 3.35, 5.0]:
-					line(f.move, 960, 957, 40, GOLD, true, true)
+				if (
+					g.mode == "fight"
+					and f.move != ""
+					and WarriorMoves[f.move][4] in [0, 2.45, 3.35, 5.0]
+				):
+					line(f.move, 960, 905 + f.id * 48, 34, GOLD, true, true)
 			if g.mode in ["pause", "finish"]:
 				box(0, 0, 1920, 1080, Color("0e080bce"))
 				line(

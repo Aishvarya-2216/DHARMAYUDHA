@@ -216,27 +216,45 @@ func active():
 	return frame >= m[1] and frame < m[1] + m[2]
 
 
-func receive(attacker, attack):
+func defense_snapshot():
+	return {
+		"low": low,
+		"air": position.y > 0.15,
+		"escape": escape > 0,
+		"guard": guard or block > 0,
+		"counter": move != "" and frame < MOVES[move][1],
+		"combo": stun > 0 or position.y > 0,
+		"x": position.x
+	}
+
+
+func receive(attacker, attack, state = {}):
+	if state.is_empty():
+		state = defense_snapshot()
 	var m = MOVES[attack]
 	var height = m[6]
-	if height == "high" and low:
+	if height == "high" and state.low:
 		return "MISS"
-	if height in ["low", "grab"] and position.y > 0.15:
+	if height in ["low", "grab"] and state.air:
 		return "MISS"
-	if height == "grab" and (low or escape):
+	if height == "grab" and (state.low or state.escape):
 		return "ESCAPE"
-	var direction = signf(position.x - attacker.position.x)
+	var direction = signf(state.x - attacker.position.x)
 	if (
-		(guard or block > 0)
+		state.guard
 		and height != "grab"
-		and ((height == "low" and low) or (height == "mid" and not low) or height == "high")
+		and (
+			(height == "low" and state.low)
+			or (height == "mid" and not state.low)
+			or height == "high"
+		)
 	):
 		block = 9
 		position.x += direction * 0.13
 		meter = mini(100, meter + 7)
 		return "GUARD"
-	var counter = move != "" and frame < MOVES[move][1]
-	attacker.chain = attacker.chain + 1 if stun or position.y > 0 else 1
+	var counter = state.counter
+	attacker.chain = attacker.chain + 1 if state.combo else 1
 	var damage = maxi(
 		1, roundi(m[5] * (1.25 if counter else 1.0) * maxf(0.5, 1.0 - 0.09 * (attacker.chain - 1)))
 	)

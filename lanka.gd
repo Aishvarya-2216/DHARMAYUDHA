@@ -26,6 +26,8 @@ var ticks = 0
 var shots_fired = 0
 var hits = 0
 var captures = false
+var qa
+var pending_contacts = []
 
 
 func _ready():
@@ -44,6 +46,10 @@ func _ready():
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	change("menu")
 	captures = "capture" in OS.get_cmdline_user_args()
+	if "--qa" in OS.get_cmdline_user_args():
+		qa = preload("res://tools/gameplay_qa.gd").new()
+		add_child(qa)
+		qa.setup(self)
 
 
 func change(next):
@@ -181,8 +187,8 @@ func think(f, o):
 	f.tick(o, x, z, false, key)
 
 
-func impact(a, b, move):
-	var result = b.receive(a, move)
+func impact(a, b, move, state = {}):
+	var result = b.receive(a, move, state)
 	if result == "MISS":
 		return false
 	hits += 1
@@ -226,7 +232,8 @@ func resolve(a, b):
 		and abs(delta_pos.x) <= m[4]
 		and delta_pos.y < 1.18
 	):
-		a.spent = impact(a, b, a.move)
+		# Freeze the defender state before any contact mutates either fighter.
+		pending_contacts.append({"a": a, "b": b, "move": a.move, "state": b.defense_snapshot()})
 
 
 func projectiles():
@@ -240,10 +247,27 @@ func projectiles():
 		var dist = target.position - s.tip
 		var touch = abs(dist.x) < 0.37 and abs(dist.z) < 0.4 and dist.y <= 0 and dist.y >= -1.96
 		if touch:
-			impact(s.owner, target, s.move)
+			pending_contacts.append(
+				{
+					"a": s.owner,
+					"b": target,
+					"move": s.move,
+					"state": target.defense_snapshot(),
+					"projectile": true
+				}
+			)
 		if touch or abs(s.tip.x) > 7:
 			s.node.queue_free()
 			shots.erase(s)
+
+
+func commit_contacts(contacts):
+	# Discovery has finished for both fighters. A hit cannot cancel another
+	# contact already confirmed on the same simulation frame.
+	for contact in contacts:
+		if impact(contact.a, contact.b, contact.move, contact.state):
+			if not contact.get("projectile", false):
+				contact.a.spent = true
 
 
 func fight():
@@ -280,9 +304,11 @@ func fight():
 		b.position.x = mid + 0.445 * dir
 	for f in units:
 		f.pose()
+	pending_contacts.clear()
 	for f in units:
 		resolve(f, units[1 - f.id])
 	projectiles()
+	commit_contacts(pending_contacts)
 	for f in units:
 		f.position.x = clampf(f.position.x, -6, 6)
 	if training:

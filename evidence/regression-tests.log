@@ -1,0 +1,48 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS skeleton 0 and idle
+PASS clip jab
+PASS clip cross
+PASS clip hook
+PASS clip kick
+PASS clip round
+PASS clip sweep
+PASS clip launch
+PASS clip throw
+PASS clip Agneyastra
+PASS clip Varunastra
+PASS clip Brahmastra
+PASS skeleton 1 and idle
+PASS clip jab
+PASS clip cross
+PASS clip hook
+PASS clip kick
+PASS clip round
+PASS clip sweep
+PASS clip launch
+PASS clip throw
+PASS clip Agneyastra
+PASS clip Varunastra
+PASS clip Brahmastra
+PASS clip Chandrahasa
+PASS clip Quake
+PASS clip Nightfall
+PASS menu to fighter selection
+PASS select Ravana
+PASS confirm selection
+PASS pause
+PASS resume
+PASS arrow release on frame 28
+PASS arrow contact
+PASS sword contact
+PASS back guard
+PASS low guard
+PASS interrupt startup
+PASS throw escape
+PASS jab to cross
+PASS sidestep
+PASS ultimate spends meter
+wins 2/1 ticks 1415 hits 27 shots 8
+PASS full CPU match
+PASS camera follows midpoint
+failures 0
