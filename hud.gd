@@ -186,4 +186,30 @@ func _draw():
 				)
 
 
+func _gui_input(e):
+	if not game or e is not InputEventMouseButton or e.button_index != 1 or not e.pressed or game.waiting:
+		return
+	var p = e.position
+	var idx = -1
+	if game.mode == "menu":
+		for i in 4:
+			var yy = 515 + 78 * i
+			if p.x >= 100 and p.x <= 575 and p.y >= yy - 47 and p.y <= yy + 21:
+				idx = i
+	elif game.mode in ["pause", "finish"]:
+		for i in 2:
+			var yy = 578 + 78 * i
+			if p.x >= 730 and p.x <= 1205 and p.y >= yy - 47 and p.y <= yy + 21:
+				idx = i
+	elif game.mode == "settings":
+		for i in game.controls.ACTIONS.size() + 2:
+			var y = 199 + 57 * i
+			if p.x >= 425 and p.x <= 1495 and p.y >= y - 37 and p.y <= y + 14:
+				idx = i
+	if idx < 0:
+		return
+	game.cursor = idx
+	game.menu_action()
+
+
 const WarriorMoves = preload("res://warrior.gd").MOVES

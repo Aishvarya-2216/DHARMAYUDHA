@@ -80,6 +80,24 @@ func change(next):
 		sound.play("gong")
 
 
+func menu_action():
+	if mode == "menu":
+		match cursor:
+			0, 1:
+				training = cursor == 1
+				change("select")
+			2:
+				change("settings")
+			3:
+				get_tree().quit()
+	elif cursor == 1:
+		change("menu")
+	elif mode == "pause":
+		change("fight")
+	else:
+		start()
+
+
 func start():
 	for f in units:
 		f.wins = 0
@@ -145,25 +163,11 @@ func _input(e):
 				change("menu")
 			else:
 				waiting = true
-	elif mode in ["menu", "pause", "finish"]:
-		cursor = posmod(cursor + d, 4 if mode == "menu" else 2)
-		if not confirm:
-			return
-		if mode == "menu":
-			match cursor:
-				0, 1:
-					training = cursor == 1
-					change("select")
-				2:
-					change("settings")
-				3:
-					get_tree().quit()
-		elif cursor == 1:
-			change("menu")
-		elif mode == "pause":
-			change("fight")
-		else:
-			start()
+		elif mode in ["menu", "pause", "finish"]:
+			cursor = posmod(cursor + d, 4 if mode == "menu" else 2)
+			if not confirm:
+				return
+			menu_action()
 
 
 func think(f, o):
