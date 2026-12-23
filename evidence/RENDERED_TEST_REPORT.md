@@ -48,3 +48,9 @@ OpenGL Compatibility lacks several Forward+ effects. Preset handling now enables
 ## Exported data check
 
 The exported DHARMAYUDHA.pck was loaded in a real graphical window with the Linux Godot engine and completed the same three-round 1–2 result. No critical runtime errors occurred. It measured 9.11 average FPS, 1.07 FPS 1% low, 85.37 ms median and 513.19 ms p99 wall frame time at 640 × 360 Low in this run. The rendering memory counter at the end was 48.32 MiB after compressed texture imports. This validates packaged resource loading and gameplay data. It does not validate the native Windows executable or measure NVIDIA VRAM.
+
+## Final media export
+
+After the foot-lock and merge corrections, all 12 controlled scenarios were recorded again without critical runtime errors. The movie writer produced 502 frames at 20 FPS. The delivered MP4 is 25.10 seconds, H.264 at 1280 × 720 with AAC audio. It was rendered offline from the 640 × 360 software window and rescaled for delivery, so its output size is not a native 1080p performance test. The final encoded audio measured -20.9 dB mean and -1.0 dB peak. The recording was decoded and sampled for visual review. Listening and physical audio output remain unverified.
+
+The delivered real-time three-round video is 57.31 seconds at 640 × 360, without audio. Startup footage was trimmed while retaining the three complete rounds. Raw timing and event data remain separate from this edited delivery video.
