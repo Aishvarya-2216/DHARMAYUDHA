@@ -1,0 +1,21 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS 32 command entries for each fighter
+PASS all move poses and skeletal capsules finite for fighter 0
+PASS all move poses and skeletal capsules finite for fighter 1
+PASS projectile sweep crosses torso between frames
+PASS sidestep misses swept arrow
+PASS asymmetric fighter damage trades in either order false
+PASS asymmetric fighter damage trades in either order true
+PASS standing guard
+PASS low guard
+PASS throw break
+PASS timed parry creates punish opportunity
+PASS ultimate consumes full meter
+PASS no remote melee hit
+PASS displayed punch reaches an actual hurt capsule
+PASS foot locks release after reposition for fighter 0
+PASS foot locks release after reposition for fighter 1
+PASS AI counts one observed attack once
+PASS AI counts a repeated attack after neutral
+CONTACT_TEST_FAILURES 0

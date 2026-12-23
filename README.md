@@ -1,42 +1,51 @@
-# DHARMAYUDHA · The Lanka War
+# DHARMAYUDHA · Lanka vertical slice
 
-Windows x64 prototype built in Godot 4.7.2. Unzip the entire package and launch DHARMAYUDHA.exe with DHARMAYUDHA.pck beside it. F11 toggles fullscreen. The UI uses a 1920 × 1080 design space. The initial window is 1280 × 720, with Medium graphics. Use Settings to adjust rendering and remap keyboard or gamepad buttons.
+An evolving Rama versus Ravana fighting game in Godot 4.7.2. The original supplied GLBs and their textures are preserved. This branch upgrades the existing project, with no engine restart. It remains a development milestone with the limits documented in evidence/QUALITY_REVIEW.md.
 
-## Play
+## Run
 
-Use arrows and Enter or D-pad and A to navigate. Choose Fight vs CPU or Training, then left or right to select Rama or Ravana. Rama starts on the left and Ravana on the right, regardless of which fighter you control. Win two rounds by knockout or higher HP when the 60-second timer ends. Training has no timer and resets on KO.
+Import project.godot into Godot 4.7.2, wait for asset import, then press F5. Use arrows and Enter to navigate. In fighter selection, left/right changes the fighter and up/down chooses one of five CPU difficulty levels. Choose Training for a passive opponent. F11 toggles fullscreen.
 
-| Action | Keyboard | Gamepad |
-|---|---|---|
-| Move and guard by walking away | A / D | D-pad left / right |
-| Sidestep, crouch | W, S | D-pad up, down |
-| Jump | Space | LB |
-| Jab, cross | U, I | X, Y |
-| Kicks | J, K | A, B |
-| Throw or break throw | H or U + J | Back |
-| Special | L | RB |
-| Pause | Esc | Start |
+The Windows ZIP contains DHARMAYUDHA.exe and DHARMAYUDHA.pck. Extract both and keep them together. Windows execution is not verified from the Linux Cloud machine.
 
-Hold down and back for low guard. Forward + I launches, forward + U hooks and crouch + kick sweeps. Try a jab then a cross as the jab connects. Press H just before a grab connects to escape. In Settings, press Enter on a binding and press a replacement key or gamepad button. Conflicting bindings swap.
+| Action | Keyboard |
+|---|---|
+| Walk and back guard | A / D |
+| Sidestep into / out of the screen | W / Q |
+| Crouch, low guard | S, S + back |
+| Jab / cross | U / I |
+| Kicks | J / K |
+| Throw or throw break | H or U + J |
+| Special / full-meter ultimate | L |
+| Low special | S + L |
+| Timed parry | O |
+| Jump | Space |
+| Pause | Esc |
+| Display bone contact segments | F2 |
+| Training move list | Tab |
 
-Rama fires Agneyastra. Crouch + L switches to Varunastra. Ravana strikes with Chandrahasa or uses crouch + L for Quake. L spends a full meter on Brahmastra or Nightfall. A sidestep can avoid a projectile.
+Settings remaps keyboard and gamepad buttons. A gamepad left stick moves in the arena plane. Double-tap a direction for a dash. Hold forward/back/crouch while attacking for directional variants. Attack while airborne, stepping, or rising from crouch for additional routes. Try jab → cross → rising uppercut after confirming a hit. Use back guard to block mids/highs and crouching back guard against lows. Parry has a brief window and a cooldown. It does not stop throws or low attacks.
 
-## Source
+The current move database contains 32 profiles per fighter. Related techniques use supplied clips with different timing, travel and properties. There are not yet 60 independently authored techniques per fighter. The training list shows startup / active / recovery frames at the fixed 60 Hz simulation rate.
 
-Import project.godot in Godot 4.7.2, wait for texture imports, then press F5. Run automated checks with `godot --headless --script verify.gd`. With matching export templates installed, create the build directory and run `godot --headless --export-release "Windows Desktop" ../build/DHARMAYUDHA.exe`. The optional argument `-- capture` runs a staged training sequence, writes PNGs to user:// and exits.
+## Architecture
 
-- Lanka.tscn and lanka.gd manage the scene, CPU, projectile simulation and match states.
-- warrior.gd defines moves and handles fixed-step combat and skeletal playback. stage.gd handles camera, lighting, floor, backdrop, embers and impacts.
-- hud.gd draws the menu and fight overlay. controls.gd persists bindings and graphics quality. sound.gd synthesizes effects and ambience.
-- originals/ preserves the uploaded binary models. Run python prepare.py before reimporting to recreate fighters/ GLBs from them. Zero weapon scales are replaced by a tiny nonzero value to allow transform decomposition. Godot extracts embedded textures beside the models.
-- The previous 705-file project, legacy roster and license notes are preserved at backup/pre-pc. This branch focuses on the two supplied characters.
+- warrior.gd handles fixed-step state, animation sampling/blending, root correction, foot IK, hand grip correction, defensive state and damage.
+- moves.gd contains fighter-specific names, inputs, frame data, hit levels, travel and knockdown properties.
+- collision.gd tests animated capsules and swept distal limb, blade and arrow segments. lanka.gd gathers all contacts before committing damage, so same-frame attacks can trade fairly.
+- stage.gd builds actual modeled Lanka architecture, batches repeated geometry, and manages lighting, fire, smoke, embers, camera and impacts. The old Lanka image is retained as an unused reference.
+- controls.gd, hud.gd and sound.gd handle settings, presentation and generated audio. tools/make_score.py regenerates the original synthesized theme. It is not a sampled orchestral recording.
 
-## Scope and rights
+## Testing and evidence
 
-The fighters and their embedded weapons, materials and animations were supplied for this project. Confirm third-party model, animation and weapon redistribution rights before public release. Lanka uses a generated backdrop based on the supplied reference. The floor uses Stone Tiles 02 from Poly Haven (CC0, https://polyhaven.com/a/stone_tiles_02). Cinzel is licensed under the SIL Open Font License in OFL.txt. Godot license and third-party notices are included.
+Run current checks with `godot --headless --script verify.gd`. These check contact geometry, parries, guard, throws, meter use, source animation availability and order-independent trades. Graphical runs are separate.
 
-This prototype includes CPU matches and training in one arena. The palace and mountains are painted scenery behind a 3D floor. Contact uses approximate gameplay volumes, without per-bone collisions. Throws and hit reactions reuse supplied clips. Special effects and camera zoom are preliminary. No online, story, arcade ladder, additional roster, orchestral score or voice acting is included.
+Use [the Windows runner](tools/WINDOWS_QA.md) for real Forward+ windows, three rounds per preset, screenshots, frame timing, hardware telemetry and a separate AVI recording. Use `godot --path . -- --qa --qa-preset=1 --qa-rounds=3 --qa-output=C:/results` for the in-game controller. `tools/showcase.tscn` provides separately staged demonstrations of movement, attacks, guard, parry, combos and ultimates. It resets between scenarios and is distinct from the full CPU rounds.
 
-## Graphical verification on Windows
+See evidence/QUALITY_REVIEW.md and evidence/UPGRADE_STATUS.md for the actual review and outstanding work. Legacy prototype test scripts and results are archival. Current assertions replace their old distance-contact assumptions.
 
-See [the Windows test runner](tools/WINDOWS_QA.md) for Godot detection, real Forward+ windows, four graphics presets, three rounds per run, hardware telemetry and a separate gameplay recording pass. The tests require execution on the Windows PC. Cloud software-renderer captures do not establish RTX 3050 performance.
+## Assets
+
+Original uploaded binaries remain in originals/. Playable copies in fighters/ avoid singular zero-scale weapon keys through prepare.py. No mesh, texture or skin was regenerated. Runtime corrections leave the source binaries unchanged.
+
+The floor textures are Stone Tiles 02 from Poly Haven, CC0, https://polyhaven.com/a/stone_tiles_02. Cinzel uses the SIL Open Font License in OFL.txt. Godot license and third-party notices are included. New architecture, shaders, effects and synthesized theme were authored for this project without third-party paid inputs. Original uploaded character, weapon and animation attribution follows the supplied files and prior repository notes preserved on the backup branches.

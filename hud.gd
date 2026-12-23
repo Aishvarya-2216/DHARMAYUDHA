@@ -60,8 +60,8 @@ func _draw():
 	match g.mode:
 		"menu", "select":
 			veil()
-			line("T H E   L A N K A   W A R", 100, 223, 22, GOLD)
-			line("Dharmayudha", 88, 332, 83, PAPER, false, true)
+			line("D H A R M A   W I L L   R I S E", 100, 223, 22, GOLD)
+			line("Dharmayudha", 88, 332, 78, PAPER, false, true)
 			rule(100, 372, 615)
 			if g.mode == "menu":
 				options(["Fight vs CPU", "Training", "Settings", "Exit"], 100, 515)
@@ -75,7 +75,27 @@ func _draw():
 					29,
 					GOLD
 				)
-				line("Lanka Battlefield", 100, 765, 30, PAPER, false, true)
+				line("Lanka • The Golden Citadel", 100, 745, 28, PAPER, false, true)
+				line(
+					(
+						"↑ / ↓   "
+						+ ["Initiate", "Warrior", "Master", "Legend", "Divine"][g.difficulty]
+					),
+					100,
+					817,
+					25,
+					GOLD
+				)
+				line(
+					(
+						"32 techniques  /  "
+						+ ["Precision & ranged control", "Heavy pressure & sword arcs"][g.human]
+					),
+					100,
+					872,
+					22,
+					PAPER
+				)
 			line("ARROWS    Navigate        ENTER    Select", 100, 988, 21, GOLD)
 		"settings":
 			box(0, 0, 1920, 1080, Color("0b060be9"))
@@ -88,7 +108,7 @@ func _draw():
 				rows.append(c.ACTIONS[i].capitalize())
 			rows.append("Back")
 			for i in rows.size():
-				var y = 199 + 57 * i
+				var y = 184 + 50 * i
 				if g.cursor == i:
 					box(425, y - 37, 1070, 51, RED)
 				line(rows[i], 462, y, 28)
@@ -124,7 +144,16 @@ func _draw():
 						+ (
 							"   /   P1"
 							if g.human == f.id
-							else ("   /   CPU" if not g.training else "   /   Practice")
+							else (
+								(
+									"   /   "
+									+ ["Initiate", "Warrior", "Master", "Legend", "Divine"][
+										g.difficulty
+									]
+								)
+								if not g.training
+								else "   /   Practice"
+							)
 						)
 					),
 					x,
@@ -153,19 +182,19 @@ func _draw():
 				if g.mode == "ko":
 					msg = "K.O." if g.timer else "Time"
 				line(msg, 960, 557, 108, GOLD, true, true)
-			if g.flash_time > 0:
+			if g.flash_time > 0 and g.mode == "fight":
 				line(g.flash, 960, 276, 43, GOLD, true, true)
 			for f in g.units:
-				if (
-					g.mode == "fight"
-					and f.move != ""
-					and WarriorMoves[f.move][4] in [0, 2.45, 3.35, 5.0]
-				):
-					line(f.move, 960, 905 + f.id * 48, 34, GOLD, true, true)
+				if g.mode == "fight" and f.move != "" and f.data().kind in ["arrow", "sword"]:
+					line(f.data().name, 960, 905 + f.id * 48, 34, GOLD, true, true)
 			if g.mode in ["pause", "finish"]:
 				box(0, 0, 1920, 1080, Color("0e080bce"))
 				line(
-					"Paused" if g.mode == "pause" else NAMES[g.winner] + " wins",
+					(
+						"Paused"
+						if g.mode == "pause"
+						else (NAMES[g.winner] + " wins" if g.winner >= 0 else "Draw")
+					),
 					960,
 					398,
 					79,
@@ -189,5 +218,14 @@ func _draw():
 					true
 				)
 
-
-const WarriorMoves = preload("res://warrior.gd").MOVES
+	if g.training and g.mode == "fight" and g.move_page:
+		box(55, 190, 790, 750, Color("120b12ed"))
+		line("TECHNIQUES   •   TAB to close", 85, 238, 27, GOLD)
+		var fighter = g.units[g.human]
+		var row = 0
+		for key in fighter.moves:
+			var m = fighter.moves[key]
+			line(key, 85, 275 + row * 19, 16, GOLD)
+			line(m.name, 265, 275 + row * 19, 16, PAPER)
+			line("%d / %d / %d" % [m.startup, m.active, m.recovery], 655, 275 + row * 19, 16, GOLD)
+			row += 1

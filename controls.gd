@@ -11,12 +11,27 @@ const ACTIONS = [
 	"special",
 	"jump",
 	"throw",
-	"pause"
+	"pause",
+	"step_back",
+	"parry"
 ]
 var keys = [
-	KEY_A, KEY_D, KEY_W, KEY_S, KEY_U, KEY_I, KEY_J, KEY_K, KEY_L, KEY_SPACE, KEY_H, KEY_ESCAPE
+	KEY_A,
+	KEY_D,
+	KEY_W,
+	KEY_S,
+	KEY_U,
+	KEY_I,
+	KEY_J,
+	KEY_K,
+	KEY_L,
+	KEY_SPACE,
+	KEY_H,
+	KEY_ESCAPE,
+	KEY_Q,
+	KEY_O
 ]
-var pads = [13, 14, 11, 12, 2, 3, 0, 1, 10, 9, 4, 6]
+var pads = [13, 14, 11, 12, 2, 3, 0, 1, 10, 9, 4, 6, 7, 8]
 var quality = 1
 
 
@@ -26,6 +41,14 @@ func _init():
 		keys = file.get_value("input", "keys", keys)
 		pads = file.get_value("input", "pads", pads)
 		quality = file.get_value("video", "quality", 1)
+	if keys.size() < 13:
+		keys.append(KEY_Q)
+	if keys.size() < 14:
+		keys.append(KEY_O)
+	if pads.size() < 13:
+		pads.append(7)
+	if pads.size() < 14:
+		pads.append(8)
 	apply()
 
 

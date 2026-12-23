@@ -80,10 +80,9 @@ func log_event(kind, details = {}):
 
 
 func screenshot(label):
-	if DisplayServer.get_name() == "headless" or seen.has(label):
+	if DisplayServer.get_name() == "headless" or seen.has(label) or run_frames < 3:
 		return
 	seen[label] = true
-	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(output.path_join(label + ".png"))
 	log_event("screenshot", {"label": label})
@@ -200,4 +199,7 @@ func finish(code = 0):
 	frame_file.close()
 	event_file.close()
 	print("GRAPHICAL_QA ", JSON.stringify(summary))
+	game.sound.stop_all()
+	await get_tree().process_frame
+	await get_tree().process_frame
 	get_tree().quit(code)

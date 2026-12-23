@@ -1,0 +1,65 @@
+fighter,command,name,startup,active,recovery,damage,level,clip
+Rama,jab,Lotus Jab,9,5,13,6,high,Lead Jab
+Rama,cross,Solar Cross,12,5,16,10,mid,Cross Punch
+Rama,kick,Gale Kick,16,6,18,12,mid,Mma Kick
+Rama,round,Crescent Heel,19,7,22,15,high,Roundhouse Kick
+Rama,f+jab,Palm of Ayodhya,14,6,16,10,mid,Hook
+Rama,f+cross,Rising Dharma,16,7,22,12,mid,Surprise Uppercut
+Rama,f+kick,Tiger Advance,18,7,19,15,mid,Mma Kick
+Rama,f+round,Wheel of Dawn,22,8,23,18,mid,Meia Lua De Frente
+Rama,b+jab,Lotus Retreat,12,5,14,8,high,Lead Jab
+Rama,b+cross,Sage Counter,13,5,19,15,mid,Cross Punch
+Rama,b+kick,Receding Moon,17,7,20,13,mid,Mma Kick
+Rama,b+round,Golden Reversal,21,8,22,18,high,Martelo 2
+Rama,d+jab,Low Lotus,11,5,13,6,low,Lead Jab
+Rama,d+cross,River Palm,15,6,16,10,low,Cross Punch
+Rama,d+kick,Reed Sweep,18,9,24,13,low,Leg Sweep
+Rama,d+round,Forest Scythe,22,9,26,17,low,Leg Sweep
+Rama,air+jab,Sky Palm,10,6,19,9,high,Hook
+Rama,air+cross,Falling Sun,13,6,22,15,mid,Cross Punch
+Rama,air+kick,Garuda Talon,14,8,23,17,mid,Mma Kick
+Rama,air+round,Heaven Wheel,17,9,25,21,high,Roundhouse Kick
+Rama,ss+jab,Lotus Turn,12,6,17,9,mid,Hook
+Rama,ss+cross,Flanking Ray,15,6,19,13,mid,Cross Punch
+Rama,ss+kick,Wind Step,18,8,22,16,mid,Meia Lua De Frente
+Rama,ss+round,Whirling Dharma,23,9,25,20,high,Martelo 2
+Rama,ws+jab,Rising Lotus,13,6,19,11,mid,Surprise Uppercut
+Rama,ws+cross,Dawn Ascent,18,7,24,15,mid,Surprise Uppercut
+Rama,ws+kick,Wakeful Reed,19,8,25,14,low,Leg Sweep
+Rama,ws+round,Returning Wheel,22,8,25,18,mid,Roundhouse Kick
+Rama,throw,Sage Binding,12,6,28,18,grab,Hook
+Rama,special,Agneyastra,29,1,23,14,mid,Standing Draw Arrow
+Rama,d+special,Varunastra,34,1,26,11,low,Standing Draw Arrow
+Rama,ultimate,Brahmastra,55,1,33,38,mid,Standing Draw Arrow
+Ravana,jab,Iron Knuckle,11,5,16,8,high,Lead Jab
+Ravana,cross,King's Fist,15,6,20,13,mid,Cross Punch
+Ravana,kick,Siege Kick,19,7,22,16,mid,Mma Kick
+Ravana,round,Tenfold Heel,23,8,25,20,high,Roundhouse Kick
+Ravana,f+jab,Gatebreaker,17,6,21,15,mid,Hook
+Ravana,f+cross,Asura Rising,20,8,26,17,mid,Surprise Uppercut
+Ravana,f+kick,Lanka March,22,7,23,19,mid,Mma Kick
+Ravana,f+round,Siege Wheel,25,9,28,23,mid,Meia Lua De Frente
+Ravana,b+jab,Royal Check,15,6,18,11,high,Hook
+Ravana,b+cross,Chandrahasa Guard,20,10,29,21,mid,Great Sword Casting
+Ravana,b+kick,Iron Retreat,21,7,24,17,mid,Mma Kick
+Ravana,b+round,Crown Reversal,26,9,28,24,high,Martelo 2
+Ravana,d+jab,Ankle Breaker,14,6,18,9,low,Lead Jab
+Ravana,d+cross,Underworld Palm,18,6,22,13,low,Cross Punch
+Ravana,d+kick,Iron Harvest,22,10,28,18,low,Leg Sweep
+Ravana,d+round,Ruin Scythe,26,11,30,22,low,Leg Sweep
+Ravana,air+jab,Falling Crown,13,7,22,13,high,Hook
+Ravana,air+cross,Demon Hammer,17,8,26,20,mid,Cross Punch
+Ravana,air+kick,Skybreaker,19,9,28,21,mid,Mma Kick
+Ravana,air+round,Eclipse Wheel,23,10,30,25,high,Roundhouse Kick
+Ravana,ss+jab,Asura Turn,15,7,21,13,mid,Hook
+Ravana,ss+cross,Royal Flank,23,11,29,23,mid,Great Sword Casting
+Ravana,ss+kick,Black Wind,23,9,26,20,mid,Meia Lua De Frente
+Ravana,ss+round,Tenfold Storm,28,10,30,26,high,Martelo 2
+Ravana,ws+jab,Iron Awakening,17,7,23,14,mid,Surprise Uppercut
+Ravana,ws+cross,Demon Ascent,23,8,28,19,mid,Surprise Uppercut
+Ravana,ws+kick,Grave Sweep,24,10,29,20,low,Leg Sweep
+Ravana,ws+round,Returning Crown,27,9,29,23,mid,Roundhouse Kick
+Ravana,throw,King's Judgment,16,7,33,24,grab,Hook
+Ravana,special,Chandrahasa,27,13,29,24,mid,Great Sword Casting
+Ravana,d+special,Quake,32,13,32,21,low,Great Sword Casting
+Ravana,ultimate,Nightfall,56,16,37,44,mid,Great Sword Casting
