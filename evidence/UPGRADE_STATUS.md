@@ -34,3 +34,7 @@ See QUALITY_REVIEW.md for the 100-point evaluation, observed defects, fixes and 
 The final review also corrected foot locks after menu/scenario repositioning and corrected AI attack memory to count a repeated attack once per occurrence. The generic engine splash was replaced with an original game title card.
 
 An attempt to generate an orchestral theme with the available Sound tool was rejected before submission. No new recording was produced. The existing synthesized theme remains, with production audio unfinished.
+
+## Latest merge verification
+
+The latest user main commit 6ead710 was merged before publishing. Mouse clicks were retained and adapted to the new settings rows. Mouse selection, fighter choice, difficulty, start, resume, graphics, remapping and Back passed eight checks through actual viewport input in a graphical run. The exact user import metadata was retained after creating the Cloud engine's local texture cache. Some Godot 4.8 import fields are unknown to the available 4.7.2 Cloud editor, so the source retains those fields explicitly. Project feature metadata remains 4.8, while Cloud tests and Windows export use 4.7.2.

@@ -20,74 +20,57 @@
       "ravana_d+kick",
       "rama_round",
       "round_1_ko",
-      "ravana_throw",
       "ravana_f+kick",
+      "ravana_throw",
       "rama_kick",
       "ravana_b+cross",
       "round_2_ko",
       "ravana_b+round",
-      "rama_d+round",
-      "ravana_f+cross",
-      "rama_ws+jab",
+      "rama_ws+cross",
       "round_3_ko"
     ],
-    "engine_render_memory_bytes": 166684561,
-    "engine_static_bytes": 53658237,
-    "fps": 10.9313497124811,
-    "frame_ms_median": 74.724,
-    "frame_ms_p99": 345.369,
+    "engine_render_memory_bytes": 166713457,
+    "engine_static_bytes": 53677723,
+    "fps": 9.4564505759136,
+    "frame_ms_median": 89.342,
+    "frame_ms_p99": 362.989,
     "measurement": "wall time between rendered frames, excludes warmup and round transitions, includes capture overhead",
-    "one_percent_low_fps": 2.26182527490224,
+    "one_percent_low_fps": 2.1027652940691,
     "preset": 0,
-    "rendered_frames": 633,
+    "rendered_frames": 548,
     "rendering_method": "gl_compatibility",
     "resolution": "(640, 360)",
     "rounds": 3,
-    "sampled_fight_frames": 426,
+    "sampled_fight_frames": 360,
     "status": "complete",
-    "wall_seconds": 56.921402
+    "wall_seconds": 56.836475
   },
-  "peak_observed_process_rss_bytes": 596475904,
+  "peak_observed_process_rss_bytes": 614449152,
   "ram_sample_seconds": 0.25,
   "round_results": [
     {
-      "details": {
-        "hp": [
-          49,
-          0
-        ],
-        "remaining_ticks": 2866,
-        "winner": 0
-      },
-      "event": "round_complete",
-      "round": 1,
-      "wall_s": 19.541703
+      "hp": [
+        49,
+        0
+      ],
+      "remaining_ticks": 2866,
+      "winner": 0
     },
     {
-      "details": {
-        "hp": [
-          0,
-          21
-        ],
-        "remaining_ticks": 3081,
-        "winner": 1
-      },
-      "event": "round_complete",
-      "round": 2,
-      "wall_s": 35.101819
+      "hp": [
+        0,
+        21
+      ],
+      "remaining_ticks": 3081,
+      "winner": 1
     },
     {
-      "details": {
-        "hp": [
-          47,
-          0
-        ],
-        "remaining_ticks": 2886,
-        "winner": 0
-      },
-      "event": "round_complete",
-      "round": 3,
-      "wall_s": 53.95586
+      "hp": [
+        0,
+        36
+      ],
+      "remaining_ticks": 2927,
+      "winner": 1
     }
   ]
 }

@@ -91,6 +91,36 @@ func clear_shots():
 	shots.clear()
 
 
+func menu_action():
+	if waiting:
+		return
+	if mode == "menu":
+		if cursor < 2:
+			training = cursor == 1
+			change("select")
+		elif cursor == 2:
+			change("settings")
+		else:
+			get_tree().quit()
+	elif mode == "settings":
+		if cursor == 0:
+			controls.quality = posmod(controls.quality + 1, 4)
+			controls.apply()
+			stage.quality(controls.quality)
+		elif cursor > controls.ACTIONS.size():
+			change("menu")
+		else:
+			waiting = true
+	elif mode == "select":
+		start()
+	elif cursor == 1:
+		change("menu")
+	elif mode == "pause":
+		change("fight")
+	else:
+		start()
+
+
 func start():
 	for f in units:
 		f.wins = 0
@@ -170,20 +200,7 @@ func _input(e):
 		cursor = posmod(cursor + d, 4 if mode == "menu" else 2)
 		if not confirm:
 			return
-		if mode == "menu":
-			if cursor < 2:
-				training = cursor == 1
-				change("select")
-			elif cursor == 2:
-				change("settings")
-			else:
-				get_tree().quit()
-		elif cursor == 1:
-			change("menu")
-		elif mode == "pause":
-			change("fight")
-		else:
-			start()
+		menu_action()
 
 
 func think(f, o):

@@ -96,6 +96,9 @@ func _draw():
 					22,
 					PAPER
 				)
+			if g.mode == "select":
+				box(100, 903, 475, 64, RED)
+				line("ENTER LANKA", 160, 945, 29, GOLD, false, true)
 			line("ARROWS    Navigate        ENTER    Select", 100, 988, 21, GOLD)
 		"settings":
 			box(0, 0, 1920, 1080, Color("0b060be9"))
@@ -229,3 +232,39 @@ func _draw():
 			line(m.name, 265, 275 + row * 19, 16, PAPER)
 			line("%d / %d / %d" % [m.startup, m.active, m.recovery], 655, 275 + row * 19, 16, GOLD)
 			row += 1
+
+
+func _gui_input(e):
+	if not game or game.waiting:
+		return
+	if not (e is InputEventMouseButton or e is InputEventMouseMotion):
+		return
+	var p = e.position
+	var click = e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed
+	var idx = -1
+	if game.mode == "menu":
+		for i in 4:
+			if Rect2(100, 515 + 78 * i - 47, 475, 68).has_point(p):
+				idx = i
+	elif game.mode in ["pause", "finish"]:
+		for i in 2:
+			if Rect2(730, 578 + 78 * i - 47, 475, 68).has_point(p):
+				idx = i
+	elif game.mode == "settings":
+		for i in game.controls.ACTIONS.size() + 2:
+			if Rect2(425, 184 + 50 * i - 37, 1070, 51).has_point(p):
+				idx = i
+	elif game.mode == "select" and click:
+		if Rect2(100, 535, 615, 100).has_point(p):
+			game.human = 1 - game.human
+		elif Rect2(100, 780, 615, 65).has_point(p):
+			game.difficulty = posmod(game.difficulty + 1, 5)
+		elif Rect2(100, 903, 475, 64).has_point(p):
+			game.menu_action()
+		queue_redraw()
+	if idx < 0:
+		return
+	game.cursor = idx
+	queue_redraw()
+	if click:
+		game.menu_action()

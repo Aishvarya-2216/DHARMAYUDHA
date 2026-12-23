@@ -371,13 +371,14 @@ func make_embers():
 
 func quality(value):
 	level = value
+	var advanced = RenderingServer.get_current_rendering_method() == "forward_plus"
 	sun.shadow_enabled = value > 0
 	ash.visible = value > 0
 	env.glow_enabled = value > 0
 	env.glow_intensity = 0.25
-	env.ssao_enabled = value >= 2
-	env.ssr_enabled = value == 3
-	env.volumetric_fog_enabled = value >= 2
+	env.ssao_enabled = advanced and value >= 2
+	env.ssr_enabled = advanced and value == 3
+	env.volumetric_fog_enabled = advanced and value >= 2
 	env.volumetric_fog_density = 0.012
 	get_viewport().scaling_3d_scale = [0.67, 0.85, 1.0, 1.0][value]
 	for d in detail:
@@ -385,7 +386,7 @@ func quality(value):
 	for f in fires:
 		f.amount_ratio = [0.3, 0.55, 0.8, 1.0][value]
 	if cam.attributes:
-		cam.attributes.dof_blur_far_enabled = value == 3
+		cam.attributes.dof_blur_far_enabled = advanced and value == 3
 		cam.attributes.dof_blur_far_distance = 21
 		cam.attributes.dof_blur_far_transition = 12
 

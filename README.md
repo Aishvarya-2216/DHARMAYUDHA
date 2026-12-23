@@ -1,10 +1,10 @@
 # DHARMAYUDHA · Lanka vertical slice
 
-An evolving Rama versus Ravana fighting game in Godot 4.7.2. The original supplied GLBs and their textures are preserved. This branch upgrades the existing project, with no engine restart. It remains a development milestone with the limits documented in evidence/QUALITY_REVIEW.md.
+An evolving Rama versus Ravana fighting game in Godot 4.x. The original supplied GLBs and their textures are preserved. This branch upgrades the existing project, with no engine restart. It remains a development milestone with the limits documented in evidence/QUALITY_REVIEW.md.
 
 ## Run
 
-Import project.godot into Godot 4.7.2, wait for asset import, then press F5. Use arrows and Enter to navigate. In fighter selection, left/right changes the fighter and up/down chooses one of five CPU difficulty levels. Choose Training for a passive opponent. F11 toggles fullscreen.
+Import project.godot into Godot 4.8 (the version used by your latest editor changes), wait for asset import, then press F5. Use arrows and Enter to navigate. In fighter selection, left/right changes the fighter and up/down chooses one of five CPU difficulty levels. Choose Training for a passive opponent. F11 toggles fullscreen.
 
 The Windows ZIP contains DHARMAYUDHA.exe and DHARMAYUDHA.pck. Extract both and keep them together. Windows execution is not verified from the Linux Cloud machine.
 
@@ -42,7 +42,7 @@ Run current checks with `godot --headless --script verify.gd`. These check conta
 
 Use [the Windows runner](tools/WINDOWS_QA.md) for real Forward+ windows, three rounds per preset, screenshots, frame timing, hardware telemetry and a separate AVI recording. Use `godot --path . -- --qa --qa-preset=1 --qa-rounds=3 --qa-output=C:/results` for the in-game controller. `tools/showcase.tscn` provides separately staged demonstrations of movement, attacks, guard, parry, combos and ultimates. It resets between scenarios and is distinct from the full CPU rounds.
 
-See evidence/QUALITY_REVIEW.md and evidence/UPGRADE_STATUS.md for the actual review and outstanding work. Legacy prototype test scripts and results are archival. Current assertions replace their old distance-contact assumptions.
+See evidence/QUALITY_REVIEW.md and evidence/UPGRADE_STATUS.md for the actual review and outstanding work. Legacy prototype test scripts and results are archival. Current assertions replace their old distance-contact assumptions. Cloud execution and Windows export use the available Godot 4.7.2 engine. Your Godot 4.8 project metadata and mouse-menu changes are preserved.
 
 ## Assets
 
