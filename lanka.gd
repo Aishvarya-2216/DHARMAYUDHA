@@ -418,7 +418,7 @@ func _physics_process(_dt):
 			countdown -= 1
 			for f in units:
 				f.pose()
-				f.play("Standing Draw Arrow" if f.id == 0 else "Sword Ready Preview", 0.85)
+				f.present("Standing Draw Arrow" if f.id == 0 else "Sword Ready Preview", 0.85)
 			if countdown <= 0:
 				change("fight")
 		"fight":

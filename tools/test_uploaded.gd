@@ -43,6 +43,17 @@ func run():
 			)
 		)
 		f.reset()
+		if id == 0:
+			f.play("Standing Draw Arrow", .8)
+			check(f.bow.visible and f.arrow.visible, "entrance draw equips the bow and arrow")
+			f.move = "kick"
+			f.frame = 0
+			f.pose()
+			check(
+				not f.bow.visible and not f.arrow.visible and not f.strings[0].visible,
+				"buffered skeletal-only kick hides the previous bow and strings"
+			)
+			f.reset()
 		var expected = "LeftFoot"
 		for key in ["kick", "f+kick", "b+kick", "d+kick", "ss+kick", "ws+kick"]:
 			check(
@@ -92,6 +103,16 @@ func run():
 			check(right_error < .005, "visible sword hilt follows right hand (%.6fm)" % right_error)
 			check(left_error < .02, "left hand reaches secondary sword grip (%.6fm)" % left_error)
 			check(blade_error < .005, "swept tip follows visible blade (%.6fm)" % blade_error)
+			f.present("Uploaded/Victory Idle", .5)
+			check(
+				not f.sword.visible and not f.sword_source.visible,
+				"victory clears the previous attack sword"
+			)
+			f.present("Sword Ready Preview", .85)
+			check(
+				f.sword.visible and not f.sword_source.visible,
+				"entrance equips one corrected sword"
+			)
 		f.free()
 	print("UPLOADED_TEST_FAILURES ", failures)
 	quit(failures)

@@ -36,6 +36,7 @@ var step_ticks = 0
 var stood = 0
 var was_low = false
 var arrow: Node3D
+var bow: Node3D
 var strings = []
 var sword: Node3D
 var sword_source: Node3D
@@ -88,6 +89,7 @@ func setup(index):
 	for i in skeleton.get_bone_count():
 		bones[skeleton.get_bone_name(i).trim_prefix("mixamorig_")] = i
 	arrow = rig.find_child("Kodanda_Arrow_Visibility", true, false)
+	bow = rig.find_child("Kodanda_Bow_Visibility", true, false)
 	if arrow:
 		for name in ["Upper", "Lower"]:
 			strings.append(rig.find_child("Kodanda_String_" + name, true, false))
@@ -196,6 +198,14 @@ func reset():
 
 
 func play(clip, progress = -1.0):
+	# Uploaded skeletal-only clips have no weapon scale keys. Explicit visibility
+	# prevents a drawn bow from leaking into a buffered punch or kick.
+	if bow:
+		var equipped = "Arrow" in clip or "Bow" in clip
+		bow.visible = equipped
+		arrow.visible = equipped
+		for part in strings:
+			part.visible = equipped
 	if anim.current_animation != clip:
 		anim.play(clip, 0)
 	if progress >= 0:
@@ -627,3 +637,8 @@ func present(clip, progress):
 	play(clip, progress)
 	var hip = bone("Hips") - global_position
 	rig.position -= global_basis.inverse() * Vector3(hip.x, 0, hip.z)
+	if sword:
+		sword_source.hide()
+		sword.visible = "Sword" in clip
+		if sword.visible:
+			align_sword()
