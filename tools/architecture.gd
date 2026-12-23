@@ -1,6 +1,23 @@
 extends RefCounted
 
 
+static func fragment():
+	var source = SphereMesh.new()
+	source.radius = 0.5
+	source.height = 1.0
+	source.radial_segments = 7
+	source.rings = 3
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for point in source.get_faces():
+		var variation = 0.86 + 0.14 * sin(point.dot(Vector3(13.7, 8.3, 17.1)))
+		point *= Vector3(variation, 1.0, variation)
+		point.y = maxf(-0.44, point.y)
+		st.add_vertex(point)
+	st.generate_normals()
+	return st.commit()
+
+
 static func arch(fill):
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)

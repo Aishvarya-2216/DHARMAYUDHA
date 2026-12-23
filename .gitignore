@@ -18,3 +18,6 @@ external_repositories/
 /evidence/*.png
 /evidence/*.avi
 /evidence/*.mp4
+
+# Uploaded source FBXs stay local; only retargeted animation libraries ship.
+/motion_sources/

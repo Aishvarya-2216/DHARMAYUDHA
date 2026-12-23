@@ -80,9 +80,11 @@ function Invoke-GraphicalRun {
             try { $working = (Get-Process -Id $process.Id -ErrorAction Stop).WorkingSet64 } catch { }
             $gpuDedicated = $null
             try {
-                $gpuDedicated = (Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUProcessMemory -ErrorAction Stop |
-                    Where-Object { $_.Name -match ('pid_'+$process.Id+'_') } |
-                    Measure-Object -Property DedicatedUsage -Sum).Sum
+                $gpuRows = @(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUProcessMemory -ErrorAction Stop |
+                    Where-Object { $_.Name -match ('pid_'+$process.Id+'_') })
+                if ($gpuRows.Count -gt 0) {
+                    $gpuDedicated = ($gpuRows | Measure-Object -Property DedicatedUsage -Sum).Sum
+                }
             } catch { }
             $boardUsed = $null
             $gpuUtil = $null

@@ -1,0 +1,842 @@
+{
+  "files": [
+    {
+      "filename": "Body Block.fbx",
+      "sha256": "90bf0d2d21ae0988b513bbcf624dd656397c45d512848b7eb6689ea4b2ce7c6b",
+      "bytes": 1438272,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Body Jab Cross (1).fbx",
+      "sha256": "85f1b5977bced05848d5ddb1b1a82fc3f54b97e6a38ccafc4da2e72982816463",
+      "bytes": 1159824,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "alotofimpacts5of20.zip",
+      "sha256": "7ec0b581e674e0839632d004edf1792e8769792b0d608fe063ea999c152317d3",
+      "bytes": 562593,
+      "origin": "user upload",
+      "disposition": "review reference, not integrated"
+    },
+    {
+      "filename": "Body Jab Cross.fbx",
+      "sha256": "0c537f632c3e3a7a25cc6e72ea5ff89105c79e64b3f4c66d860e6d6b91542a03",
+      "bytes": 1219104,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Defeated.fbx",
+      "sha256": "16d4bc54283511fa4f2b18bb3bc2660a2d36b242b3b73d93a66f0b72047f9a8e",
+      "bytes": 1644464,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Defeat (1).fbx",
+      "sha256": "6615c92dd94a19d0162dbd7b2ac3dafaddcde40547e88c0bc22aeee865fb8f8c",
+      "bytes": 1697840,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Drop Kick.fbx",
+      "sha256": "13ba646428e7df6a6795716de0dd70e66b83ba7c4dcbac6e7449582abb17520a",
+      "bytes": 1382592,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Flip Kick.fbx",
+      "sha256": "edbddc405757ba9ee6f4b1038cbfa5aa7d979e107288f4c000fcba5c7b685955",
+      "bytes": 1283168,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Golf Putt Victory (1).fbx",
+      "sha256": "8be50d432aaa957eef164423a47148a58b26e4342847c5073f0e5401f6694ff6",
+      "bytes": 1793568,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Great Sword Attack.fbx",
+      "sha256": "2d60bdcd040d82dfd62f80c2ae5ef637c3c1ede33cd5e2709b0ea0960e8a52a2",
+      "bytes": 1148544,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Getting Up (1).fbx",
+      "sha256": "12bf4dd64dd299acbd9e792105871549a5b984f96be7a603f8a763eb9ba988da",
+      "bytes": 1785856,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Great Sword Impact.fbx",
+      "sha256": "94dbeb0d7b761bdc9762becc9d8762a43eeb8366351c0a8e16018126d43a3b73",
+      "bytes": 1149056,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Great Sword Slash.fbx",
+      "sha256": "95476d48eebc5c6c2de1d94fc4a0ce41e65ca61ed384573301884ad414dfb607",
+      "bytes": 1360752,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Great Sword Walk.fbx",
+      "sha256": "b286307236f3e4dbd1ed7b7520df096f88e362df28a09cff5afed047a688f3b6",
+      "bytes": 1154240,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Hit On Back Of Head.fbx",
+      "sha256": "9370c892222453b8b9b5317f41d18e3ffd08807d509e7925f18cdb9fe57833d4",
+      "bytes": 1470256,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Hit To Body.fbx",
+      "sha256": "d0103358e70294b49ceb04b9f45f15ced987afda4f3ab80b402cce337a496ed9",
+      "bytes": 1158912,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "how_to_import_into_mv.zip",
+      "sha256": "2ae95963d632e7300999aeebfe6c6324e49ac59cb3df206b621ee2df667e9507",
+      "bytes": 355269,
+      "origin": "user upload",
+      "disposition": "review reference, not integrated"
+    },
+    {
+      "filename": "Jab Cross (1).fbx",
+      "sha256": "ef52d77d5e530097695029e37bcad51ec7399e3864f907924808d0a1e3c5754f",
+      "bytes": 1231168,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "hiteffectspart2.zip",
+      "sha256": "90fcf0f5a5eadcf2947323575c254f3498e177ed2e3ab1e4ba1c5a1febfdc6dc",
+      "bytes": 7044526,
+      "origin": "user upload",
+      "disposition": "review reference, not integrated"
+    },
+    {
+      "filename": "Jab Cross (2).fbx",
+      "sha256": "567ea65f283aa8e5baaa957f36499d352ed672ca359e803984a41802f9cb5546",
+      "bytes": 1222640,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Jab Cross.fbx",
+      "sha256": "6d4cf62edfa189198b1d1865c7e0b1321d18a3ef4f99dc4826e84cc273d56099",
+      "bytes": 1208240,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Jab To Elbow Punch.fbx",
+      "sha256": "39a493e50fb9f3cae3b4690bddb7114e1b037345e378e4862f3415b0586fe158",
+      "bytes": 1419664,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "kenney_particle-pack.zip",
+      "sha256": "b631d4b07f7002549fdcf155f01141ad482f79f3440e4e301eed49ce5f1d8958",
+      "bytes": 15001764,
+      "origin": "user upload",
+      "disposition": "selected CC0 textures integrated"
+    },
+    {
+      "filename": "Kicking.fbx",
+      "sha256": "3ff36c273cf78d8ba2213a4089a05ccecca560f649f2eb1074bf7e8412993381",
+      "bytes": 1235072,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Knee Jabs To Uppercut.fbx",
+      "sha256": "38b9cfcb516eac98d19050b54f00730dfbbf9bbe4d28fc84e8946e16739f3a1c",
+      "bytes": 1567792,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Queshada 2.fbx",
+      "sha256": "b063bee6a6fdbef307915a340ce0b79b43b4608c0a98787655b6a521fc670f98",
+      "bytes": 1277616,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "rama-combat-review.mp4",
+      "sha256": "4b707aa9756956fb479bf317e34ea4de8519668093217e088d17b142b3cee896",
+      "bytes": 1000684,
+      "origin": "user upload",
+      "disposition": "review reference, not integrated"
+    },
+    {
+      "filename": "Roundhouse Kick (1).fbx",
+      "sha256": "d27ac0730e937c2fb812b31450b8e4fd6800b07ef4354b373431b868dbebffb7",
+      "bytes": 1223424,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Roundhouse Kick (2).fbx",
+      "sha256": "53bab524cf269b814c0e225b2e266e46398b8dee49696d8f69af8c7da9f0de22",
+      "bytes": 1338080,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Receiving An Uppercut.fbx",
+      "sha256": "7f05cb0f55df7671e7e86bc781725f3a7383d8f382a5581b82bed5f872197731",
+      "bytes": 1186272,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Sheath Sword 1.fbx",
+      "sha256": "f6676bae1200936a3b3602e1fad2516330662446a49f3d47b7b2ab3a43d39163",
+      "bytes": 1176672,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Standing Aim Idle 01.fbx",
+      "sha256": "ab70c7af126661be679d637e58169d8fc9ec087b1a9d68d926fcc9625495c368",
+      "bytes": 1345904,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Standing Death Left 01.fbx",
+      "sha256": "565d836c35c9f5064d2d4ab080ab86eb374e188e06a5d8cd9511f564ea341b5e",
+      "bytes": 1274448,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Standing Aim Overdraw.fbx",
+      "sha256": "ff16c9dd5cd3baa92f65a82fc5e4538f33c1fe0c0740bb3602abe011ba70d031",
+      "bytes": 1349968,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Standing Death Right 02.fbx",
+      "sha256": "48b2f839682511d7fea15d6f17c49d72277382b8fb89883d37ab465116ef39a9",
+      "bytes": 1303760,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Standing Disarm Bow.fbx",
+      "sha256": "76ac6c538ae399a75f96f5fc1bcdd8a65bed66827249c5de509923173602f26e",
+      "bytes": 1176672,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Standing Draw Arrow (1).fbx",
+      "sha256": "8027eb76197b6f2572147f99e18b4607409a8e7569104e55ea7d96bb953134fa",
+      "bytes": 1151712,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Sword And Shield Attack.fbx",
+      "sha256": "fdf6a59f309dffc668477d5a1942d6f91942c7e6745c9154dec6093762ec0f67",
+      "bytes": 1183376,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Victory Idle.fbx",
+      "sha256": "3cf793d348b13bea89d7bdd2457934ba9ada8533e5a198e396994030216cd4e0",
+      "bytes": 1264896,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Victory Idle (1).fbx",
+      "sha256": "a9ee01e5ddfb0c8562bf68397f38b74954fcc81e8d4498a67264e2d1871788d6",
+      "bytes": 1225296,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Standing Equip Bow.fbx",
+      "sha256": "65ea9b8acbbf062b191b023a7255d47b0939d8fd98c612912c8239aff8a7f7d8",
+      "bytes": 1152656,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Victory.fbx",
+      "sha256": "4604ddee852020cd3940a703bce82a226de2fea541fa3f5f56c09f205e1a86e3",
+      "bytes": 1337984,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    },
+    {
+      "filename": "Zombie Stand Up.fbx",
+      "sha256": "044e0fa287884449b4ebc7fcaf726739f5391d9e92a884d00a6fa4e25aa2b589",
+      "bytes": 1404016,
+      "origin": "user upload",
+      "disposition": "retargeted, source kept outside version control"
+    }
+  ],
+  "identical_reuploads": 30,
+  "retargeted_clips_per_fighter": 38,
+  "rig_bones": 65,
+  "retarget_report": [
+    {
+      "clip": "Body Block",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.152275338768959,
+      "seconds": 3.43333333333333
+    },
+    {
+      "clip": "Body Jab Cross (1)",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.329571187496185,
+      "seconds": 1.36666666666667
+    },
+    {
+      "clip": "Body Jab Cross",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.482454180717468,
+      "seconds": 2.1
+    },
+    {
+      "clip": "Defeat (1)",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.0189777314662933,
+      "seconds": 7.3
+    },
+    {
+      "clip": "Defeated",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.0573568716645241,
+      "seconds": 6.73333333333333
+    },
+    {
+      "clip": "Drop Kick",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 1.20774745941162,
+      "seconds": 2.9
+    },
+    {
+      "clip": "Flip Kick",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 2.15739011764526,
+      "seconds": 2.03333333333333
+    },
+    {
+      "clip": "Getting Up (1)",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 1.06964337825775,
+      "seconds": 8.33333333333333
+    },
+    {
+      "clip": "Golf Putt Victory (1)",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 1.05914735794067,
+      "seconds": 8.4
+    },
+    {
+      "clip": "Great Sword Attack",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.0594403371214867,
+      "seconds": 1.2
+    },
+    {
+      "clip": "Great Sword Impact",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.261036366224289,
+      "seconds": 1.2
+    },
+    {
+      "clip": "Great Sword Slash",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 3.4405632019043,
+      "seconds": 3.53333333333333
+    },
+    {
+      "clip": "Great Sword Walk",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 1.48737359046936,
+      "seconds": 1.3
+    },
+    {
+      "clip": "Hit On Back Of Head",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 4.31012773513794,
+      "seconds": 3.66666666666667
+    },
+    {
+      "clip": "Hit To Body",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.158499464392662,
+      "seconds": 1.33333333333333
+    },
+    {
+      "clip": "Jab Cross (1)",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.856341421604156,
+      "seconds": 2.23333333333333
+    },
+    {
+      "clip": "Jab Cross (2)",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.509799301624298,
+      "seconds": 2.13333333333333
+    },
+    {
+      "clip": "Jab Cross",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.273432791233063,
+      "seconds": 1.96666666666667
+    },
+    {
+      "clip": "Jab To Elbow Punch",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.161650583148003,
+      "seconds": 3.26666666666667
+    },
+    {
+      "clip": "Kicking",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.174706816673279,
+      "seconds": 2.2
+    },
+    {
+      "clip": "Knee Jabs To Uppercut",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.679191470146179,
+      "seconds": 5.66666666666667
+    },
+    {
+      "clip": "Queshada 2",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 1.58750212192535,
+      "seconds": 2.0
+    },
+    {
+      "clip": "Receiving An Uppercut",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 1.25909185409546,
+      "seconds": 1.66666666666667
+    },
+    {
+      "clip": "Roundhouse Kick (1)",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.711166143417358,
+      "seconds": 2.13333333333333
+    },
+    {
+      "clip": "Roundhouse Kick (2)",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.667329490184784,
+      "seconds": 2.5
+    },
+    {
+      "clip": "Sheath Sword 1",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.166278183460236,
+      "seconds": 1.26666666666667
+    },
+    {
+      "clip": "Standing Aim Idle 01",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.0958548560738564,
+      "seconds": 3.76666666666667
+    },
+    {
+      "clip": "Standing Aim Overdraw",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.0958548560738564,
+      "seconds": 3.76666666666667
+    },
+    {
+      "clip": "Standing Death Left 01",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 1.62777602672577,
+      "seconds": 2.26666666666667
+    },
+    {
+      "clip": "Standing Death Right 02",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 1.84669160842896,
+      "seconds": 2.33333333333333
+    },
+    {
+      "clip": "Standing Disarm Bow",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.105548314750195,
+      "seconds": 1.1
+    },
+    {
+      "clip": "Standing Draw Arrow (1)",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.105547823011875,
+      "seconds": 1.03333333333333
+    },
+    {
+      "clip": "Standing Equip Bow",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.0314895398914814,
+      "seconds": 0.9
+    },
+    {
+      "clip": "Sword And Shield Attack",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 3.19591021537781,
+      "seconds": 1.3
+    },
+    {
+      "clip": "Victory Idle (1)",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.184455558657646,
+      "seconds": 1.66666666666667
+    },
+    {
+      "clip": "Victory Idle",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.26035463809967,
+      "seconds": 1.86666666666667
+    },
+    {
+      "clip": "Victory",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.0384975783526897,
+      "seconds": 4.5
+    },
+    {
+      "clip": "Zombie Stand Up",
+      "fighter": 0,
+      "mapped_bones": 65,
+      "root_excursion_m": 1.01286768913269,
+      "seconds": 3.1
+    },
+    {
+      "clip": "Body Block",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.168089956045151,
+      "seconds": 3.43333333333333
+    },
+    {
+      "clip": "Body Jab Cross (1)",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.363798946142197,
+      "seconds": 1.36666666666667
+    },
+    {
+      "clip": "Body Jab Cross",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.532559633255005,
+      "seconds": 2.1
+    },
+    {
+      "clip": "Defeat (1)",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.0209486708045006,
+      "seconds": 7.3
+    },
+    {
+      "clip": "Defeated",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.0633136928081512,
+      "seconds": 6.73333333333333
+    },
+    {
+      "clip": "Drop Kick",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 1.33317852020264,
+      "seconds": 2.9
+    },
+    {
+      "clip": "Flip Kick",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 2.38144659996033,
+      "seconds": 2.03333333333333
+    },
+    {
+      "clip": "Getting Up (1)",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 1.18073165416718,
+      "seconds": 8.33333333333333
+    },
+    {
+      "clip": "Golf Putt Victory (1)",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 1.16914558410645,
+      "seconds": 8.4
+    },
+    {
+      "clip": "Great Sword Attack",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.0656135380268097,
+      "seconds": 1.2
+    },
+    {
+      "clip": "Great Sword Impact",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.288146376609802,
+      "seconds": 1.2
+    },
+    {
+      "clip": "Great Sword Slash",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 3.79788422584534,
+      "seconds": 3.53333333333333
+    },
+    {
+      "clip": "Great Sword Walk",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 1.64184558391571,
+      "seconds": 1.3
+    },
+    {
+      "clip": "Hit On Back Of Head",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 4.75775766372681,
+      "seconds": 3.66666666666667
+    },
+    {
+      "clip": "Hit To Body",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.174960479140282,
+      "seconds": 1.33333333333333
+    },
+    {
+      "clip": "Jab Cross (1)",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.945277035236359,
+      "seconds": 2.23333333333333
+    },
+    {
+      "clip": "Jab Cross (2)",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.562744736671448,
+      "seconds": 2.13333333333333
+    },
+    {
+      "clip": "Jab Cross",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.301830232143402,
+      "seconds": 1.96666666666667
+    },
+    {
+      "clip": "Jab To Elbow Punch",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.178438872098923,
+      "seconds": 3.26666666666667
+    },
+    {
+      "clip": "Kicking",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.192851066589355,
+      "seconds": 2.2
+    },
+    {
+      "clip": "Knee Jabs To Uppercut",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.749729216098785,
+      "seconds": 5.66666666666667
+    },
+    {
+      "clip": "Queshada 2",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 1.75237274169922,
+      "seconds": 2.0
+    },
+    {
+      "clip": "Receiving An Uppercut",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 1.38985538482666,
+      "seconds": 1.66666666666667
+    },
+    {
+      "clip": "Roundhouse Kick (1)",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.785024583339691,
+      "seconds": 2.13333333333333
+    },
+    {
+      "clip": "Roundhouse Kick (2)",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.736635327339172,
+      "seconds": 2.5
+    },
+    {
+      "clip": "Sheath Sword 1",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.183547079563141,
+      "seconds": 1.26666666666667
+    },
+    {
+      "clip": "Standing Aim Idle 01",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.105809889733791,
+      "seconds": 3.76666666666667
+    },
+    {
+      "clip": "Standing Aim Overdraw",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.105809889733791,
+      "seconds": 3.76666666666667
+    },
+    {
+      "clip": "Standing Death Left 01",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 1.79682946205139,
+      "seconds": 2.26666666666667
+    },
+    {
+      "clip": "Standing Death Right 02",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 2.03848052024841,
+      "seconds": 2.33333333333333
+    },
+    {
+      "clip": "Standing Disarm Bow",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.116510085761547,
+      "seconds": 1.1
+    },
+    {
+      "clip": "Standing Draw Arrow (1)",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.116509534418583,
+      "seconds": 1.03333333333333
+    },
+    {
+      "clip": "Standing Equip Bow",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.0347598977386951,
+      "seconds": 0.9
+    },
+    {
+      "clip": "Sword And Shield Attack",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 3.52782297134399,
+      "seconds": 1.3
+    },
+    {
+      "clip": "Victory Idle (1)",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.203612267971039,
+      "seconds": 1.66666666666667
+    },
+    {
+      "clip": "Victory Idle",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.287393897771835,
+      "seconds": 1.86666666666667
+    },
+    {
+      "clip": "Victory",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 0.0424957610666752,
+      "seconds": 4.5
+    },
+    {
+      "clip": "Zombie Stand Up",
+      "fighter": 1,
+      "mapped_bones": 65,
+      "root_excursion_m": 1.11805939674377,
+      "seconds": 3.1
+    }
+  ]
+}

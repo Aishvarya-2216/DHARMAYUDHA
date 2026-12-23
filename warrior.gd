@@ -38,10 +38,15 @@ var was_low = false
 var arrow: Node3D
 var strings = []
 var sword: Node3D
+var sword_source: Node3D
+var sword_anchor: BoneAttachment3D
 var sword_segment = []
 var previous_strike = [Vector3.ZERO, Vector3.ZERO]
 var clip_peaks = {}
 var previous_pose = []
+var transition_from = []
+var neutral_pose = []
+var reaction_clip = "Uploaded/Hit To Body"
 var transition = 0.0
 var pose_state = ""
 var gait = 0.0
@@ -87,6 +92,16 @@ func setup(index):
 		for name in ["Upper", "Lower"]:
 			strings.append(rig.find_child("Kodanda_String_" + name, true, false))
 	sword = rig.find_child("Crystal_Sword_Prototype_Visibility", true, false)
+	if sword:
+		sword_source = sword
+		sword = sword_source.duplicate()
+		sword.name = "ChandrahasaVisual"
+		sword.transform = Transform3D.IDENTITY
+		sword_anchor = BoneAttachment3D.new()
+		sword_anchor.bone_name = skeleton.get_bone_name(bones.RightHand)
+		skeleton.add_child(sword_anchor)
+		sword_anchor.add_child(sword)
+		sword_source.hide()
 	for clip in [
 		"Fighting Idle",
 		"Standing Walk Forward",
@@ -97,9 +112,18 @@ func setup(index):
 		if anim.has_animation(clip):
 			anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	preload("res://tools/add_reactions.gd").install(anim, skeleton, id)
+	anim.add_animation_library(
+		"Uploaded", load("res://animations/" + ["rama", "ravana"][id] + "_uploaded.res")
+	)
+	anim.add_animation_library(
+		"Mirrored", load("res://animations/" + ["rama", "ravana"][id] + "_mirrored.res")
+	)
 	moves["throw"].clip = "Dharma/Throw"
 	MOVES["throw"][0] = "Dharma/Throw"
 	calibrate()
+	play("Fighting Idle", 0)
+	for i in skeleton.get_bone_count():
+		neutral_pose.append(skeleton.get_bone_pose(i))
 	reset()
 
 
@@ -116,9 +140,7 @@ func calibrate():
 	# is removed before scoring, keeping the attack aligned with its logical body.
 	for key in moves:
 		var m = moves[key]
-		var limb = (
-			"RightFoot" if m.clip in ["Roundhouse Kick", "Leg Sweep", "Martelo 2"] else m.limb
-		)
+		var limb = m.limb
 		if limb in ["arrow", "sword"]:
 			continue
 		var cache = m.clip + m.limb
@@ -190,11 +212,11 @@ func pose():
 	var t = -1.0
 	if stun > 0:
 		state = "down" if down else "hit"
-		clip = "Dharma/Thrown" if down else "Dharma/Recoil"
+		clip = "Dharma/Thrown" if down else reaction_clip
 		t = (
 			clampf(0.25 + float(reaction_t - stun) / maxi(1, reaction_t) * 0.43, 0.25, 0.85)
 			if down
-			else 0.45
+			else lerpf(0.12, 0.68, 1.0 - float(stun) / maxi(1, reaction_t))
 		)
 	elif block > 0 or guard or parry > 0:
 		state = "guard"
@@ -204,15 +226,19 @@ func pose():
 		var m = data()
 		state = move
 		clip = m.clip
-		var peak = clip_peaks.get(clip + m.limb, 0.53 if m.kind == "sword" else 0.94)
+		var peak = m.get(
+			"clip_peak", clip_peaks.get(clip + m.limb, 0.53 if m.kind == "sword" else 0.94)
+		)
+		var start = m.get("clip_in", 0.0 if m.kind == "arrow" else maxf(0, peak - 0.28))
+		var end = m.get("clip_out", 0.999 if m.kind == "arrow" else minf(0.999, peak + 0.32))
+		var contact_start = maxf(start, peak - 0.045)
+		var contact_end = minf(end, peak + 0.065)
 		if frame <= m.startup:
-			t = lerpf(0.0, peak * 0.91, float(frame) / m.startup)
+			t = lerpf(start, contact_start, float(frame) / m.startup)
 		elif frame < m.startup + m.active:
-			t = lerpf(peak * 0.91, minf(peak + 0.13, 0.99), float(frame - m.startup) / m.active)
+			t = lerpf(contact_start, contact_end, float(frame - m.startup) / m.active)
 		else:
-			t = lerpf(
-				minf(peak + 0.13, 0.99), 0.999, float(frame - m.startup - m.active) / m.recovery
-			)
+			t = lerpf(contact_end, end, float(frame - m.startup - m.active) / m.recovery)
 	elif position.y > 0.1:
 		state = "jump"
 		clip = "Jumping"
@@ -226,28 +252,45 @@ func pose():
 		gait += velocity.length() / 1.3
 		t = fposmod(gait, 1.0)
 	if state != pose_state:
+		transition_from = previous_pose.duplicate()
 		transition = 0
 		pose_state = state
 	transition = minf(1.0, transition + 0.23)
 	play(clip, t)
 	# Blend sampled bone poses across state boundaries, including attack recovery.
-	if previous_pose.size() == skeleton.get_bone_count() and transition < 1:
+	if transition_from.size() == skeleton.get_bone_count() and transition < 1:
 		for i in skeleton.get_bone_count():
 			skeleton.set_bone_pose(
-				i, previous_pose[i].interpolate_with(skeleton.get_bone_pose(i), transition)
+				i,
+				transition_from[i].interpolate_with(
+					skeleton.get_bone_pose(i), smoothstep(0, 1, transition)
+				)
 			)
+	skeleton.force_update_all_bone_transforms()
+	if move != "" and neutral_pose.size() == skeleton.get_bone_count():
+		var recovery = float(frame - data().startup - data().active) / data().recovery
+		var weight = smoothstep(0.55, 1.0, recovery)
+		if weight > 0:
+			for i in skeleton.get_bone_count():
+				skeleton.set_bone_pose(
+					i, skeleton.get_bone_pose(i).interpolate_with(neutral_pose[i], weight)
+				)
+			skeleton.force_update_all_bone_transforms()
 	# Source clips include large unintentional root travel. Keep hip XZ aligned.
 	var hip = bone("Hips") - global_position
 	rig.position -= global_basis.inverse() * Vector3(hip.x, 0, hip.z)
-	if move != "" and data().height == "low" and "Hand" in data().limb:
-		rig.position.y -= 0.43
 	if (
 		move != ""
-		and data().limb == "LeftFoot"
-		and data().clip in ["Roundhouse Kick", "Leg Sweep", "Martelo 2"]
+		and data().height == "low"
+		and "Hand" in data().limb
+		and not data().get("authored_crouch", false)
 	):
-		# These supplied clips actually strike with the right leg.
-		pass
+		var crouch_weight = minf(
+			float(frame) / maxi(1, data().startup),
+			1.0 - float(maxi(0, frame - data().startup - data().active)) / data().recovery
+		)
+		rig.position.y -= 0.43 * smoothstep(0, 1, crouch_weight)
+
 	if stun > 0 and not down:
 		var spine = bones.Spine1
 		var rot = skeleton.get_bone_pose_rotation(spine)
@@ -291,6 +334,7 @@ func pose():
 		for part in strings:
 			part.visible = move != "" and data().kind == "arrow"
 	if sword:
+		sword_source.hide()
 		sword.visible = move != "" and data().kind == "sword"
 		if sword.visible:
 			align_sword()
@@ -333,20 +377,27 @@ func solve_leg(side, target, arm = false):
 
 
 func align_sword():
-	# Use the original sword meshes, corrected to the right-hand grip. The
-	# blade's imported local longitudinal axis is -Z, with grip near +2.5Z.
+	# Both the visible original mesh and collision segment use this transform.
+	# A native bone attachment also follows the final rendered skeleton update.
 	var hand = bone("RightHand")
-	var wrist = bone("RightForeArm")
-	var direction = (hand - wrist).normalized()
+	var left_lead = data().get("left_lead", false)
+	var direction = (hand - bone("LeftHand")).normalized() * (-1 if left_lead else 1)
 	if direction.length() < 0.1:
-		direction = Vector3(face, 0.2, 0).normalized()
-	var basis = Basis.looking_at(direction, Vector3.UP)
-	if absf(direction.dot(Vector3.UP)) > 0.96:
-		basis = Basis.looking_at(direction, Vector3.BACK)
+		direction = (hand - bone("RightForeArm")).normalized()
+	var hand_basis = (
+		(skeleton.global_basis * skeleton.get_bone_global_pose(bones.RightHand).basis)
+		. orthonormalized()
+	)
+	var up = hand_basis.y
+	if absf(direction.dot(up)) > 0.96:
+		up = hand_basis.z
+	var basis = Basis.looking_at(direction, up)
 	var transform = Transform3D(basis.scaled(Vector3.ONE * 0.21), hand)
-	transform.origin -= transform.basis * Vector3(0.07, 0, 2.6)
+	transform.origin -= transform.basis * Vector3(0.15, 0, 3.24 if left_lead else 2.22)
+	sword_anchor.on_skeleton_update()
 	sword.global_transform = transform
-	solve_leg("Left", transform * Vector3(0.07, 0, 3.0), true)
+	solve_leg("Left", transform * Vector3(0.15, 0, 2.22 if left_lead else 3.24), true)
+	sword_anchor.on_skeleton_update()
 	sword_segment = [transform * Vector3(0, 0, 1.1), transform * Vector3(0, 0, -2.9)]
 
 
@@ -356,8 +407,6 @@ func strike_segment():
 	var limb = data().limb
 	if limb in ["arrow", "sword"]:
 		limb = "RightHand"
-	if data().clip in ["Roundhouse Kick", "Leg Sweep", "Martelo 2"]:
-		limb = "RightFoot"
 	var endpoint = bone(limb)
 	var proximal = bone(limb.replace("Hand", "ForeArm").replace("Foot", "Leg"))
 	# Only the distal third is active, matching fist, shin and foot contact.
@@ -549,6 +598,11 @@ func receive(attacker, attack, state = {}):
 		attacker.meter = mini(100, attacker.meter + damage)
 	stun = int(m.stun) + (6 if state.counter else 0)
 	reaction_t = stun
+	reaction_clip = (
+		"Uploaded/Receiving An Uppercut"
+		if m.knock == 1
+		else ("Uploaded/Hit On Back Of Head" if id else "Uploaded/Hit To Body")
+	)
 	move = ""
 	guard = false
 	block = 0

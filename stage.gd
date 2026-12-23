@@ -34,7 +34,7 @@ func instance(kind, mat, at, size, turn = 0.0):
 
 
 func cube(mat, at, size, turn = 0.0):
-	instance("cube", mat, at, size, turn)
+	instance("fragment" if mat == "rubble" else "cube", mat, at, size, turn)
 
 
 func cylinder(mat, at, r, h):
@@ -99,32 +99,39 @@ func _ready():
 	materials.floor.normal_enabled = true
 	materials.floor.normal_texture = preload("res://nor_gl.jpg")
 	materials.floor.uv1_scale = Vector3(8, 5, 1)
+	materials.floor.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	materials.stone.albedo_texture = preload("res://diff.jpg")
 	materials.stone.normal_enabled = true
 	materials.stone.normal_texture = preload("res://nor_gl.jpg")
 	materials.stone.uv1_triplanar = true
 	materials.stone.uv1_scale = Vector3.ONE * 0.75
+	materials.stone.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	materials.stone.albedo_color = Color("62584c")
+	materials.rubble.albedo_texture = preload("res://diff.jpg")
+	materials.rubble.uv1_triplanar = true
+	materials.rubble.uv1_scale = Vector3.ONE * 0.9
+	materials.rubble.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var box = BoxMesh.new()
 	box.size = Vector3.ONE
 	geometry.cube = box
+	geometry.fragment = preload("res://tools/architecture.gd").fragment()
 	var col = CylinderMesh.new()
 	col.top_radius = 1
 	col.bottom_radius = 1
 	col.height = 1
-	col.radial_segments = 10
+	col.radial_segments = 24
 	geometry.column = col
 	var torus = TorusMesh.new()
 	torus.inner_radius = 0.994
 	torus.outer_radius = 1.0
-	torus.rings = 12
-	torus.ring_segments = 3
+	torus.rings = 24
+	torus.ring_segments = 6
 	geometry.ring = torus
 	var dome = SphereMesh.new()
 	dome.radius = 1
 	dome.height = 2
-	dome.radial_segments = 10
-	dome.rings = 5
+	dome.radial_segments = 24
+	dome.rings = 12
 	geometry.dome = dome
 	geometry.arch = preload("res://tools/architecture.gd").arch(false)
 	geometry.spandrel = preload("res://tools/architecture.gd").arch(true)
@@ -249,26 +256,26 @@ func _ready():
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("b6bedb")
-	env.ambient_light_energy = 0.4
+	env.ambient_light_energy = 0.28
 	env.reflected_light_source = 2
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.fog_enabled = true
 	env.fog_light_color = Color("635b70")
-	env.fog_density = 0.006
+	env.fog_density = 0.003
 	env.fog_sky_affect = 0.05
 	var world = WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
 	sun.rotation_degrees = Vector3(-23, -48, 0)
 	sun.light_color = Color("ffce91")
-	sun.light_energy = 1.1
+	sun.light_energy = 1.35
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 35
 	add_child(sun)
 	var fill = DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-48, 137, 0)
 	fill.light_color = Color("94a7d0")
-	fill.light_energy = 0.72
+	fill.light_energy = 0.4
 	add_child(fill)
 	cam.fov = 38
 	cam.position = base_camera
@@ -379,8 +386,11 @@ func quality(value):
 	env.ssao_enabled = advanced and value >= 2
 	env.ssr_enabled = advanced and value == 3
 	env.volumetric_fog_enabled = advanced and value >= 2
-	env.volumetric_fog_density = 0.012
+	env.volumetric_fog_density = 0.004
 	get_viewport().scaling_3d_scale = [0.67, 0.85, 1.0, 1.0][value]
+	get_viewport().msaa_3d = [
+		Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X
+	][value]
 	for d in detail:
 		d.visible = value > 0
 	for f in fires:
@@ -498,6 +508,22 @@ func streak(start, finish, tint, width):
 
 func burst(at, tint, heavy):
 	shake = 0.07 if heavy else 0.023
+	var sprite = Sprite3D.new()
+	sprite.texture = (
+		preload("res://effects/kenney/star_04.png")
+		if heavy
+		else preload("res://effects/kenney/spark_02.png")
+	)
+	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sprite.pixel_size = 0.0028 if heavy else 0.0018
+	sprite.modulate = tint
+	sprite.position = at
+	sprite.no_depth_test = false
+	add_child(sprite)
+	var dissolve = create_tween().set_parallel(true)
+	dissolve.tween_property(sprite, "modulate:a", 0.0, 0.18)
+	dissolve.tween_property(sprite, "scale", Vector3.ONE * 1.35, 0.18)
+	dissolve.chain().tween_callback(sprite.queue_free)
 	var flare = OmniLight3D.new()
 	flare.light_color = tint
 	flare.position = at + Vector3(0, 0, 0.45)

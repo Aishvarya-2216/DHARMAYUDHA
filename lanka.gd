@@ -429,9 +429,19 @@ func _physics_process(_dt):
 				ko_clock += 1
 			for f in units:
 				if f.id == winner:
-					f.present("Dharma/Victory", minf(ko_clock / 120.0, 0.98))
+					f.present(
+						"Uploaded/Victory Idle" if f.id else "Uploaded/Victory Idle (1)",
+						minf(ko_clock / 150.0, 0.98)
+					)
 				else:
-					f.present("Defeat", clampf(ko_clock / 180.0, 0, 0.98))
+					f.present(
+						(
+							"Uploaded/Standing Death Right 02"
+							if f.id
+							else "Uploaded/Standing Death Left 01"
+						),
+						clampf(ko_clock / 150.0, 0, 0.98)
+					)
 			if countdown <= 0 and mode == "ko":
 				change("finish" if winner >= 0 and units[winner].wins >= 2 else "intro")
 	var cinematic = ""

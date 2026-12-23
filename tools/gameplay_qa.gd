@@ -177,6 +177,9 @@ func finish(code = 0):
 		"rendered_frames": run_frames,
 		"sampled_fight_frames": sorted.size(),
 		"resolution": str(get_window().size),
+		"internal_3d_scale": get_viewport().scaling_3d_scale,
+		"msaa_3d": get_viewport().msaa_3d,
+		"movie_recording": OS.get_cmdline_args().has("--write-movie"),
 		"preset": preset,
 		"rendering_method": driver,
 		"adapter": RenderingServer.get_video_adapter_name(),
@@ -191,7 +194,11 @@ func finish(code = 0):
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED),
 		"coverage": seen.keys(),
 		"measurement":
-		"wall time between rendered frames, excludes warmup and round transitions, includes capture overhead"
+		(
+			"offline movie render throughput, not real-time FPS"
+			if OS.get_cmdline_args().has("--write-movie")
+			else "wall time between rendered frames, excludes warmup and round transitions, includes capture overhead"
+		)
 	}
 	var f = FileAccess.open(output.path_join("summary.json"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(summary, "\t"))

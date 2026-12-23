@@ -19,10 +19,16 @@ var scene_id = -1
 var tick = 0
 var output = "/workspace/showcase"
 var captured = {}
+var preset = 1
+var native = false
 
 
 func _ready():
 	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--showcase-preset="):
+			preset = clampi(int(arg.trim_prefix("--showcase-preset=")), 0, 3)
+		if arg == "--showcase-native":
+			native = true
 		if arg.begins_with("--showcase-output="):
 			output = arg.trim_prefix("--showcase-output=")
 	DirAccess.make_dir_recursive_absolute(output)
@@ -31,7 +37,17 @@ func _ready():
 	game.qa = self
 	game.training = true
 	game.bot_match = false
-	game.stage.quality(0)
+	game.stage.quality(preset)
+	if native:
+		get_viewport().scaling_3d_scale = 1.0
+	print(
+		"SHOWCASE_RENDER ",
+		get_viewport().size,
+		" internal_scale=",
+		get_viewport().scaling_3d_scale,
+		" backend=",
+		RenderingServer.get_current_rendering_method()
+	)
 	next_scene()
 
 

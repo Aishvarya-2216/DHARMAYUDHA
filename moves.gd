@@ -105,4 +105,5 @@ static func build(id):
 			"cancel": row[1] in ["jab", "cross", "f+cross", "f+jab", "ws+cross"],
 			"accent": row[1].hash() % 5
 		}
+	preload("res://motion_profiles.gd").apply(id, result)
 	return result
