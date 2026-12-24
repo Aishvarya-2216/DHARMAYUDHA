@@ -1,0 +1,97 @@
+﻿Log file open, 12/24/26 12:35:14
+LogGenericPlatformMisc: Warning: Failed to determine engine directory: Defaulting to 
+LogWindows: Failed to load 'aqProf.dll' (GetLastError=126)
+LogWindows: File 'aqProf.dll' does not exist
+LogProfilingDebugging: Loading WinPixEventRuntime.dll for PIX profiling (from ../../../Engine/Binaries/ThirdParty/Windows/WinPixEventRuntime/x64).
+LogWindows: Failed to load '../../../Engine/Binaries/ThirdParty/Windows/WinPixEventRuntime/x64/WinPixEventRuntime.dll' (GetLastError=126)
+LogWindows: File '../../../Engine/Binaries/ThirdParty/Windows/WinPixEventRuntime/x64/WinPixEventRuntime.dll' does not exist
+LogProfilingDebugging: Error: Failed to get WinPixEventRuntime.dll handle: The operation completed successfully. (0)
+LogWindows: Failed to load 'VtuneApi.dll' (GetLastError=126)
+LogWindows: File 'VtuneApi.dll' does not exist
+LogWindows: Failed to load 'VtuneApi32e.dll' (GetLastError=126)
+LogWindows: File 'VtuneApi32e.dll' does not exist
+LogWindows: Custom abort handler registered for crash reporting.
+LogInit: Running DelayedAutoRegister Phase StartOfEnginePreInit
+LogCore: Display: UTS: The Unreal Trace Server binary is not available ('../../../Engine/Binaries/Win64/UnrealTraceServer.exe')
+LogTrace: Initializing trace...
+LogTrace: Finished trace initialization.
+LogCsvProfiler: Display: Metadata set : platform="Windows"
+LogCsvProfiler: Display: Metadata set : config="Development"
+LogCsvProfiler: Display: Metadata set : buildversion="++UE5+Release-5.9-CL-61469031"
+LogCsvProfiler: Display: Metadata set : engineversion="5.9.0-61469031+++UE5+Release-5.9"
+LogCsvProfiler: Display: Metadata set : enginereleaseversion="5.9.0"
+LogCsvProfiler: Display: Metadata set : os="Windows 11 (26H2) [10.0.26300.10251] "
+LogCsvProfiler: Display: Metadata set : cpu="AuthenticAMD|AMD Ryzen 7 6800H with Radeon Graphics"
+LogCsvProfiler: Display: Metadata set : pgoenabled="0"
+LogCsvProfiler: Display: Metadata set : pgoprofilingenabled="0"
+LogCsvProfiler: Display: Metadata set : ltoenabled="0"
+LogCsvProfiler: Display: Metadata set : asan="0"
+LogCsvProfiler: Display: Metadata set : mergedmodules="0"
+LogCsvProfiler: Display: Metadata set : compacttset="0"
+LogCsvProfiler: Display: Metadata set : commandline="" -DharmaBenchmark -DharmaCapture -DharmaQuality=0 -windowed -ForceRes -ResX=1920 -ResY=1080 -unattended -nosplash -abslog=C:\Users\aish1\dypc\DHARMAYUDHA\Unreal\Build\Windows\Benchmark-Q0.log""
+LogCsvProfiler: Display: Metadata set : loginid="a0cc39f946cc777e92610bb3144ff739"
+LogCsvProfiler: Display: Metadata set : llm="0"
+LogPakFile: Initializing PakPlatformFile
+LogPakFile: Display: Found Pak file ../../../Dharmayudha/Content/Paks/Dharmayudha-Windows.pak attempting to mount.
+LogPakFile: Display: Mounting pak file ../../../Dharmayudha/Content/Paks/Dharmayudha-Windows.pak.
+LogPakFile: Display: Mounted Pak file '../../../Dharmayudha/Content/Paks/Dharmayudha-Windows.pak', mount point: '../../../'
+LogCsvProfiler: Display: Metadata set : zenstreaming="0"
+LogInit: Running DelayedAutoRegister Phase FileSystemReady
+LogInit: Running DelayedAutoRegister Phase TaskGraphSystemReady
+LogStats: Stats thread started at 0.333089
+LogInit: Running DelayedAutoRegister Phase StatSystemReady
+LogCsvProfiler: Display: Metadata set : systemresolution.resx="1280"
+LogCsvProfiler: Display: Metadata set : systemresolution.resy="720"
+LogICUInternationalization: ICU TimeZone Detection - Raw Offset: +5:30, Platform Override: ''
+LogInit: Session CrashGUID >====================================================
+         Session CrashGUID >   UECC-Windows-4DF3CCDE452D88FCF7C839923DB6F1F0
+         Session CrashGUID >====================================================
+LogWindows: Failed to load '../../../Engine/Binaries/ThirdParty/DbgHelp/dbghelp.dll' (GetLastError=126)
+LogWindows: File '../../../Engine/Binaries/ThirdParty/DbgHelp/dbghelp.dll' does not exist
+LogConfig: No local boot hotfix file found at: [../../../Dharmayudha/Saved/PersistentDownloadDir/HotfixForNextBoot.txt]
+LogInit: Running DelayedAutoRegister Phase IniSystemReady
+LogAudio: Display: Pre-Initializing Audio Device Manager...
+LogAudio: Display: AudioInfo: 'OPUS' Registered
+LogWindows: Failed to load '../../../Engine/Binaries/ThirdParty/Ogg/Win64/VS2015/libogg_64.dll' (GetLastError=126)
+LogWindows: File '../../../Engine/Binaries/ThirdParty/Ogg/Win64/VS2015/libogg_64.dll' does not exist
+LogWindows: Error: appError called: Assertion failed: LibOggHandle [File:D:\build\++UE5\Sync\Engine\Source\Runtime\VorbisAudioDecoder\Module\Private\VorbisAudioInfo.cpp] [Line: 809] 
+Failed to load DLL ../../../Engine/Binaries/ThirdParty/Ogg/Win64/VS2015/libogg_64.dll
+
+LogWindows: Windows GetLastError: The operation completed successfully. (0)
+LogAssetRegistry: Premade AssetRegistry loaded from '../../../Dharmayudha/AssetRegistry.bin'.
+LogWindows: Could not start crash report client using ../../../Engine/Binaries/Win64/CrashReportClient-Win64-Debug.exe
+LogMemory: Platform Memory Stats for Windows
+LogMemory: Process Physical Memory: 187.34 MB used, 188.44 MB peak
+LogMemory: Process Virtual Memory: 104.18 MB used, 105.38 MB peak
+LogMemory: Physical Memory: 14867.09 MB used,  761.72 MB free, 15628.81 MB total
+LogMemory: Virtual Memory: 38559.18 MB used,  3950.73 MB free, 42509.91 MB total
+LogWindows: Error: === Critical error: ===
+LogWindows: Error: 
+LogWindows: Error: Assertion failed: LibOggHandle [File:D:\build\++UE5\Sync\Engine\Source\Runtime\VorbisAudioDecoder\Module\Private\VorbisAudioInfo.cpp] [Line: 809] 
+LogWindows: Error: Failed to load DLL ../../../Engine/Binaries/ThirdParty/Ogg/Win64/VS2015/libogg_64.dll
+LogWindows: Error: 
+LogWindows: Error: 
+LogWindows: Error: [Callstack] 0x00007ff7c4a4ce98 Dharmayudha.exe!FDebug::CheckVerifyFailedImpl2() []
+LogWindows: Error: [Callstack] 0x00007ff7cc20e0f1 Dharmayudha.exe!FVorbisAudioInfo::~FVorbisAudioInfo() []
+LogWindows: Error: [Callstack] 0x00007ff7cc20dac7 Dharmayudha.exe!FVorbisAudioDecoderModule::StartupModule() []
+LogWindows: Error: [Callstack] 0x00007ff7c4b69d6b Dharmayudha.exe!`UE::Core::Private::FTimecodeParser::Evaluate'::`2'::<lambda_1>::operator()() []
+LogWindows: Error: [Callstack] 0x00007ff7c4b94202 Dharmayudha.exe!FModuleManager::LoadModuleWithFailureReason() []
+LogWindows: Error: [Callstack] 0x00007ff7c4b8bcb9 Dharmayudha.exe!FModuleManager::GetOrLoadModule() []
+LogWindows: Error: [Callstack] 0x00007ff7c4b936f2 Dharmayudha.exe!FModuleManager::LoadModuleChecked() []
+LogWindows: Error: [Callstack] 0x00007ff7c7e5a4b1 Dharmayudha.exe!FAudioDeviceManager::RegisterAudioInfoFactories() []
+LogWindows: Error: [Callstack] 0x00007ff7c7e57ac6 Dharmayudha.exe!FAudioDeviceManager::PreInitializeManager() []
+LogWindows: Error: [Callstack] 0x00007ff7c7e578d7 Dharmayudha.exe!FAudioDeviceManager::PreInitialize() []
+LogWindows: Error: [Callstack] 0x00007ff7c4abed0d Dharmayudha.exe!TBaseFunctorDelegateInstance<void __cdecl(enum EDelayedRegisterRunPhase),FDefaultDelegateUserPolicy,TFunction<void __cdecl(enum EDelayedRegisterRunPhase)> >::ExecuteIfSafe() []
+LogWindows: Error: [Callstack] 0x00007ff7c4adca55 Dharmayudha.exe!FDelayedAutoRegisterHelper::RunAndClearDelayedAutoRegisterDelegates() []
+LogWindows: Error: [Callstack] 0x00007ff7cc94874f Dharmayudha.exe!FEngineLoop::AppInit() []
+LogWindows: Error: [Callstack] 0x00007ff7cc959c6b Dharmayudha.exe!FEngineLoop::PreInitPreStartupScreen() []
+LogWindows: Error: [Callstack] 0x00007ff7cc94e0f0 Dharmayudha.exe!GuardedMain() []
+LogWindows: Error: [Callstack] 0x00007ff7cc94e3ca Dharmayudha.exe!GuardedMainWrapper() []
+LogWindows: Error: [Callstack] 0x00007ff7cc9547a0 Dharmayudha.exe!LaunchWindowsStartup() []
+LogWindows: Error: [Callstack] 0x00007ff7cc962484 Dharmayudha.exe!WinMain() []
+LogWindows: Error: [Callstack] 0x00007ff7d33c026e Dharmayudha.exe!__scrt_common_main_seh() [D:\a\_work\1\s\src\vctools\crt\vcstartup\src\startup\exe_common.inl:288]
+LogWindows: Error: [Callstack] 0x00007ffac0d4dda7 KERNEL32.DLL!UnknownFunction []
+LogWindows: Error: 
+LogWindows: FPlatformMisc::RequestExit(1, LaunchWindowsStartup.ExceptionHandler)
+LogWindows: FPlatformMisc::RequestExitWithStatus(1, 3, LaunchWindowsStartup.ExceptionHandler)
+LogCore: Engine exit requested (reason: Win RequestExit)
