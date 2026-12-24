@@ -117,6 +117,8 @@ void ALankaMode::BeginPlay()
 
     Benchmark = FParse::Param(FCommandLine::Get(), TEXT("DharmaBenchmark"));
     Capture = FParse::Param(FCommandLine::Get(), TEXT("DharmaCapture"));
+    CaptureAll = FParse::Param(FCommandLine::Get(), TEXT("DharmaCaptureAll"));
+    if (CaptureAll) { Battle.Menu(); CaptureStep = 0; }
     if (Benchmark)
     {
         Battle.Demo = true;
@@ -195,6 +197,7 @@ void ALankaMode::Tick(float DeltaSeconds)
         UpdateEffects(DeltaSeconds);
         FlashSeconds = FMath::Max(0.f, FlashSeconds - DeltaSeconds);
     }
+    if (CaptureAll) { RunCaptureSequence(); if (Benchmark) { RecordFrame(DeltaSeconds); } return; }
     if (Benchmark) { RecordFrame(DeltaSeconds); }
 }
 
@@ -262,10 +265,11 @@ void ALankaMode::Present(float DeltaSeconds)
     const double Separation = FMath::Abs(A.X - B.X);
     const double Center = (A.X + B.X) * 0.5;
     const double Distance = FMath::Max(Cinema ? 420.0 : 510.0, Separation * 1.15 + 210.0);
-    const FVector Focus(Menu ? -83.0 : Center, -10, 111 + FMath::Max(A.Z, B.Z) * 0.30);
+    FVector Focus(Menu ? -83.0 : Center, -10, 111 + FMath::Max(A.Z, B.Z) * 0.30);
     const FVector Desired = Menu ? FVector(-83, -590, 149) :
         FVector(Center + (Cinema ? 44 : 0), -Distance - FMath::Max(0.0, -FMath::Min(A.Y, B.Y)), Cinema ? 146 : 163);
     FVector Position = DeltaSeconds == 0 ? Desired : FMath::VInterpTo(Camera->GetActorLocation(), Desired, DeltaSeconds, 8);
+    if (UseCaptureCamera) { Position = CapturePos; Focus = CaptureFocus; }
     if (Shake > 0)
     {
         Position.Z += Effects.FRandRange(-Shake, Shake);
@@ -479,6 +483,140 @@ void ALankaMode::Snap(const TCHAR* Label) const
     FScreenshotRequest::RequestScreenshot(Filename, false, false);
 }
 
+void ALankaMode::SetCaptureCamera(const FVector& Pos, const FVector& Focus, float FOV)
+{
+    CapturePos = Pos;
+    CaptureFocus = Focus;
+    CaptureFOV = FOV;
+    UseCaptureCamera = true;
+    Camera->GetCameraComponent()->SetFieldOfView(FOV);
+}
+
+void ALankaMode::RunCaptureSequence()
+{
+    if (CaptureHold > 0) { --CaptureHold; return; }
+    auto Reset = [](Duel::Fighter& Unit, const FVector& Position)
+    {
+        Unit.Position = Point{Position.X, Position.Y, Position.Z};
+        Unit.Facing = Position.X < 0 ? 1 : -1;
+        Unit.Current = Duel::Move::None;
+        Unit.Frame = 0;
+        Unit.Stun = 0;
+        Unit.Down = false;
+        Unit.Guard = false;
+        Unit.HP = 100;
+        Unit.Meter = 0;
+    };
+    auto Shoot = [&](const TCHAR* Label)
+    {
+        Snap(Label);
+        CaptureHold = 4;
+        ++CaptureStep;
+    };
+    switch (CaptureStep)
+    {
+    case 0: Navigate(Phase::Menu); Shoot(TEXT("MainMenu")); break;
+    case 1: Navigate(Phase::Select); Shoot(TEXT("CharacterSelect")); break;
+    case 2:
+        Battle.Start(118);
+        Battle.State = Phase::Fight;
+        Reset(Battle.Units[0], FVector(-110, 0, 0));
+        Reset(Battle.Units[1], FVector(110, 0, 0));
+        SetCaptureCamera(FVector(-330, -720, 280), FVector(0, 0, 110), 42);
+        Shoot(TEXT("WideLanka"));
+        break;
+    case 3:
+        Reset(Battle.Units[0], FVector(-120, 30, 0));
+        Reset(Battle.Units[1], FVector(120, -30, 0));
+        SetCaptureCamera(FVector(-310, -460, 190), FVector(-120, 30, 105), 38);
+        Shoot(TEXT("RamaFullBody"));
+        break;
+    case 4:
+        SetCaptureCamera(FVector(-120, -180, 134), FVector(-120, 30, 132), 22);
+        Shoot(TEXT("RamaFace"));
+        break;
+    case 5:
+        Reset(Battle.Units[1], FVector(120, -30, 0));
+        Reset(Battle.Units[0], FVector(-120, 30, 0));
+        SetCaptureCamera(FVector(310, 460, 190), FVector(120, -30, 105), 38);
+        Shoot(TEXT("RavanaFullBody"));
+        break;
+    case 6:
+        SetCaptureCamera(FVector(120, 180, 134), FVector(120, -30, 132), 22);
+        Shoot(TEXT("RavanaFace"));
+        break;
+    case 7:
+        Reset(Battle.Units[0], FVector(-80, 0, 0));
+        Reset(Battle.Units[1], FVector(80, 0, 0));
+        Battle.Units[0].Current = Duel::Move::Cross;
+        Battle.Units[0].Frame = 12;
+        SetCaptureCamera(FVector(0, -560, 210), FVector(0, 0, 110), 40);
+        Shoot(TEXT("PunchImpact"));
+        break;
+    case 8:
+        Battle.Units[0].Current = Duel::Move::Kick;
+        Battle.Units[0].Frame = 18;
+        Snap(TEXT("KickImpact"));
+        CaptureHold = 4;
+        ++CaptureStep;
+        break;
+    case 9:
+        Battle.Units[1].Guard = true;
+        Battle.Units[0].Current = Duel::Move::Cross;
+        Battle.Units[0].Frame = 12;
+        Snap(TEXT("Blocking"));
+        CaptureHold = 4;
+        ++CaptureStep;
+        break;
+    case 10:
+        Battle.Units[1].HP = 10;
+        Battle.Units[1].Stun = 40;
+        Battle.Units[1].Down = true;
+        Battle.Units[0].Current = Duel::Move::Cross;
+        Battle.Units[0].Frame = 12;
+        Snap(TEXT("HitReaction"));
+        CaptureHold = 4;
+        ++CaptureStep;
+        break;
+    case 11:
+        Battle.Units[0].Meter = 100;
+        Battle.Units[0].Current = Duel::Move::Brahmastra;
+        Battle.Units[0].Frame = 0;
+        Snap(TEXT("RamaBrahmastra"));
+        CaptureHold = 4;
+        ++CaptureStep;
+        break;
+    case 12:
+        Battle.Units[1].Meter = 100;
+        Battle.Units[1].Current = Duel::Move::Nightfall;
+        Battle.Units[1].Frame = 0;
+        Snap(TEXT("RavanaUltimate"));
+        CaptureHold = 4;
+        ++CaptureStep;
+        break;
+    case 13:
+        Battle.Units[1].HP = 1;
+        Battle.Units[1].Stun = 40;
+        Battle.Units[1].Down = true;
+        Snap(TEXT("Knockout"));
+        CaptureHold = 4;
+        ++CaptureStep;
+        break;
+    case 14:
+        Battle.State = Phase::Finish;
+        Battle.Winner = 0;
+        Battle.Units[0].Wins = 2;
+        Battle.Units[1].Wins = 0;
+        SetCaptureCamera(FVector(0, -680, 260), FVector(0, 0, 120), 50);
+        Snap(TEXT("Victory"));
+        CaptureDone = true;
+        break;
+    default:
+        CaptureDone = true;
+        break;
+    }
+}
+
 void ALankaMode::RecordFrame(float DeltaSeconds)
 {
     if (Battle.State == Phase::Fight)
@@ -504,11 +642,18 @@ void ALankaMode::FinishBenchmark()
         FrameTimes.Sort();
         double Sum = 0;
         for (float Time : FrameTimes) { Sum += Time; }
-        UE_LOG(LogTemp, Display, TEXT("DHARMA PERF frames=%d mean_fps=%.2f mean_ms=%.2f p95_ms=%.2f p99_ms=%.2f max_ms=%.2f peak_working_set_MiB=%.1f peak_rhi_texture_MiB=%.1f"),
+        UE_LOG(LogTemp, Display, TEXT("DHARMA PERF frames=%d mean_fps=%.2f mean_ms=%.2f p1_ms=%.2f p95_ms=%.2f p99_ms=%.2f max_ms=%.2f peak_working_set_MiB=%.1f peak_rhi_texture_MiB=%.1f"),
            FrameTimes.Num(), FrameTimes.Num() * 1000.0 / Sum, Sum / FrameTimes.Num(),
+           FrameTimes[FMath::FloorToInt((FrameTimes.Num() - 1) * 0.01)],
            FrameTimes[FMath::FloorToInt((FrameTimes.Num() - 1) * 0.95)],
            FrameTimes[FMath::FloorToInt((FrameTimes.Num() - 1) * 0.99)], FrameTimes.Last(),
            PeakRAM / 1048576.0, PeakVRAM / 1048576.0);
+        if (GEngine && GEngine->GetGameUserSettings())
+        {
+            const FIntPoint Resolution = GEngine->GetGameUserSettings()->GetScreenResolution();
+            UE_LOG(LogTemp, Display, TEXT("DHARMA OUTPUT resolution=%dx%d scalability=%d"),
+               Resolution.X, Resolution.Y, GEngine->GetGameUserSettings()->GetOverallScalabilityLevel());
+        }
     }
     FPlatformMisc::RequestExit(false);
 }

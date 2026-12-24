@@ -47,9 +47,11 @@ private:
     void SaveControls();
     void ApplyFullscreen();
     void CreateUltimateSequence();
+    void RunCaptureSequence();
     void RecordFrame(float DeltaSeconds);
     void FinishBenchmark();
     void Snap(const TCHAR* Label) const;
+    void SetCaptureCamera(const FVector& Pos, const FVector& Focus, float FOV);
 
     UPROPERTY()
     TObjectPtr<ACameraActor> Camera;
@@ -80,7 +82,12 @@ private:
     uint64 PeakRAM = 0, PeakVRAM = 0;
     int32 Matches = 0;
     bool InUltimate = false;
-    bool Benchmark = false, Capture = false, CapturedAction = false, CapturedUltimate = false;
+    bool Benchmark = false, Capture = false, CaptureAll = false, CaptureDone = false;
+    int32 CaptureStep = 0, CaptureHold = 0;
+    FVector CapturePos, CaptureFocus;
+    float CaptureFOV = 52.0f;
+    bool UseCaptureCamera = false;
+    bool CapturedAction = false, CapturedUltimate = false;
 };
 
 UCLASS()

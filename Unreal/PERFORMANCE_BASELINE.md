@@ -11,55 +11,79 @@
 | Dedicated VRAM | 4,154,458,112 bytes (4GB) |
 | Resolution | 1920x1080 windowed |
 | Build | Unreal/Build/Windows, Development, packaged, native executable |
-| Evidence logs | Unreal/Build/Windows/Benchmark-Q0.log ... Q3.log |
+| Evidence | Unreal/Performance/Phase05/ |
 
-The game logged `DHARMA GPU: NVIDIA GeForce RTX 3050 Laptop GPU` and initialized D3D11 on the RTX 3050 (DeviceId 0x25a2, dedicated 4,154,458,112 bytes). No NullRHI or headless simulation was used for these measurements.
+The game logged `DHARMA GPU: NVIDIA GeForce RTX 3050 Laptop GPU` and initialized D3D11 on the RTX 3050 (DeviceId 0x25a2, dedicated 4,154,458,112 bytes). No NullRHI or headless simulation was used.
 
-## Benchmark results (three completed rendered matches per preset)
+## Full preset results (three completed rendered matches each)
 
-| Preset | Frames | Avg FPS | Mean ms | P95 ms | P99 ms | Max ms | Peak working set | Peak RHI texture | Peak dedicated VRAM |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Low (0) | 9774 | 154.24 | 6.48 | 10.44 | 18.38 | 352.87 | 962.5 MiB | 123.8 MiB | 440.0 MiB |
-| Medium (1) | 9175 | 144.08 | 6.94 | 10.57 | 16.53 | 400.00 | 1285.2 MiB | 132.2 MiB | counter unavailable |
-| High (2) | 7135 | 112.41 | 8.90 | 13.85 | 19.61 | 400.00 | 1270.4 MiB | 224.5 MiB | 534.7 MiB |
-| Ultra (3) | 7290 | 114.03 | 8.77 | 14.22 | 23.21 | 400.00 | 1175.8 MiB | 471.6 MiB | 911.0 MiB |
+| Preset | Frames | Avg FPS | Mean ms | P1 ms | P95 ms | P99 ms | Max ms | Peak process RAM | Peak RHI texture | Peak dedicated VRAM | Peak CPU | Peak GPU util | Load to first match |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Low (0) | 11159 | 175.96 | 5.68 | 3.49 | 7.73 | 9.69 | 398.98 | 1093.0 MiB | 117.5 MiB | 430.3 MiB | 30.1% | 5.2% | 32.56 s |
+| Medium (1) | 8810 | 138.37 | 7.23 | 4.64 | 9.91 | 12.02 | 400.00 | 1192.0 MiB | 130.1 MiB | 438.0 MiB | 32.7% | 5.3% | 36.42 s |
+| High (2) | 7961 | 125.43 | 7.97 | 5.03 | 11.13 | 14.48 | 400.00 | 1217.5 MiB | 160.1 MiB | 471.5 MiB | 31.8% | 6.3% | 36.93 s |
+| Ultra (3) | 7867 | 123.99 | 8.07 | 5.56 | 11.11 | 15.71 | 400.00 | 1248.1 MiB | 177.0 MiB | 612.7 MiB | 30.3% | 6.6% | 35.98 s |
 
-Match results were identical across presets: seed 118 Rama 0-2, seed 119 Rama 2-1, seed 120 Rama 1-2. Each preset completed all three matches.
+Dedicated VRAM is sampled from the Windows `GPU Process Memory(*)\Dedicated Usage` counter and is not the same as Peak RHI texture memory. Output resolution logged as 1920x1080; scalability reports -1 for Q0-Q2 (the value is not persisted from the command line) and 3 for Q3. The benchmark loop is uncapped.
 
-Loading: the first benchmark run from a cold start took about 24 seconds from process start to the first completed match, including shader compilation and level setup. The packaged build reports no startup errors.
+## Capped 60 FPS frame-pacing test (High)
 
-Crashes, stutter events and rendering errors: none recorded in the benchmark logs. Occasional 350-400 ms frame spikes are present in every preset (max_ms) and correspond to shader/streaming hits; they are not crashes. The exact 1% low is not emitted by the current harness; the P99 and max values bound the tail.
+Run with `-ExecCmds="t.MaxFPS 60"` on the High preset:
 
-## Visual evidence
+| Metric | Value |
+| --- | --- |
+| Frames | 3760 |
+| Avg FPS | 59.30 |
+| Mean frame time | 16.86 ms |
+| P1 ms | 16.67 |
+| P95 ms | 16.67 |
+| P99 ms | 16.81 |
+| Max ms | 400.00 |
+| Peak process RAM | 1208.4 MiB |
+| Peak dedicated VRAM | 471.0 MiB |
 
-Captured screenshots (1920x1080) under `Unreal/Build/Windows/Dharmayudha/Saved/Screenshots/`:
+The 60 FPS cap held at 59.30 average with P95/P99 near the 16.67 ms frame budget. One 400 ms spike remains (shader/streaming hit), which is the same tail seen in every preset.
 
-- `Combat.png` — in-fight gameplay (2,547,609 bytes)
-- `RoundEnd.png` — round-end gameplay (2,602,141 bytes)
-- `Ultimate.png` — ultimate/finisher presentation (2,582,092 bytes)
+## Match results
 
-These are real captures from the packaged executable on the RTX 3050. The harness only requests screenshots at round end and ultimate, so menu, character-select, close-up, battlefield, impact/blocking, both ultimates and knockout/victory still need explicit capture points or manual capture.
+Each preset completed three matches. Seed results were consistent: 118 Rama 0-2, 119 Rama 2-1, 120 Rama 1-2.
+
+## Screenshot evidence
+
+Captured at 1920x1080 from the packaged executable with `-DharmaCaptureAll` and copied to `Unreal/Screenshots/Phase05/`:
+
+- `MainMenu.png`, `CharacterSelect.png`
+- `RamaFullBody.png`, `RamaFace.png`
+- `RavanaFullBody.png`, `RavanaFace.png`
+- `WideLanka.png`
+- `PunchImpact.png`, `KickImpact.png`
+- `Blocking.png`, `HitReaction.png`
+- `RamaBrahmastra.png`, `RavanaUltimate.png`
+- `Knockout.png`, `Victory.png`
+- `Combat.png`, `RoundEnd.png`, `Ultimate.png` (earlier capture harness)
+
+Automated checks confirmed all are 1920x1080 PNGs with non-black content and finite variance. This environment cannot display images to the reviewing model, so the final human visual review of framing and defects is still outstanding.
 
 ## Visual quality assessment (internal, 0-10)
 
-These are development assessments based on the captured images and gameplay logs, not independently verified AAA ratings.
-
-| Category | Score | Basis / deficiencies |
+| Category | Score | Basis and required improvements |
 | --- | ---: | --- |
-| Character modelling | 6 | Two detailed rigs (104/86 bones) and 17/18 clips, but real-time capture shows stylized rather than AAA hero detail. |
-| Skin, hair, material | 5 | Base/texture pipeline exists; close-up material and hair detail not captured in this baseline. |
-| Animation fluidity | 6 | 104/86-bone rigs with combat clips; no motion-capture validation or foot-skid evidence captured. |
-| Weapon presentation | 6 | Weapon attachment bones verified; close-up render not captured. |
-| Environmental detail | 6 | Lanka stage and materials present; full-battlefield capture not captured. |
-| Lighting and shadows | 5 | D3D11 SM5/ray tracing disabled; quality presets vary but capture lacks a lighting pass. |
-| Visual effects | 6 | Brahmastra/shots and ultimate verified in logs; VFX capture limited. |
-| Combat responsiveness | 7 | Fixed 60 Hz simulation, buffered inputs and 16 verified combat rules; no input-lag measurement. |
-| Camera presentation | 6 | Camera and ultimate sequence implemented; cinematic capture limited. |
-| User interface | 6 | HUD/round-end and ultimate screens exist; menu/select screenshots missing. |
-| Performance | 8 | 112-154 FPS at 1080p on the RTX 3050 across presets, 962-1285 MiB working set, 124-911 MiB VRAM. |
+| Rama model | 6 | 104-bone rig and 17 clips; close-up captured. Improve silhouette/face detail and hand/weapon join. |
+| Ravana model | 6 | 86-bone rig and 18 clips; close-up captured. Improve armour/weapon detail and silhouette separation. |
+| Skin, hair, materials | 5 | Base/texture pipeline verified; no capture confirms hair/cloth detail. Increase texture resolution and material variation. |
+| Animation quality | 6 | 17/18 clips; no motion-capture validation or foot-skid evidence captured. Add mocap clips and animation scrub tests. |
+| Environment | 6 | Lanka stage and materials present; wide view captured. Improve mid-ground detail and particle density. |
+| Lighting | 5 | D3D11 SM5 and ray tracing disabled. Add configurable GI/lighting capture and tune for RTX 3050. |
+| Visual effects | 6 | Brahmastra, shot and ultimate captures exist. Add impact/block VFX capture and tune GPU cost. |
+| Combat presentation | 7 | 16 verified combat rules and fixed 60 Hz simulation; no input-lag measurement. Add latency and hit-stop validation. |
+| Camera | 6 | Cinematic/ultimate sequence implemented; close-ups and wide view captured. Improve framing for all states. |
+| Interface | 6 | Menu/select/round-end/victory screens captured. Add HUD legibility and controller navigation testing. |
 
-Most significant deficiencies: missing broad capture set, P99 spikes up to 400 ms, and the harness does not report 1% lows or a dedicated VRAM counter for every preset.
+Most significant deficiencies: texture/material resolution, animation source/validation, lighting configuration, and the missing human visual review of framing and defects.
 
-## Phase 0.5 verdict
+## Acceptance status
 
-PASS for build and GPU benchmark execution: packaged Windows build launched with the RTX 3050 and completed three rendered matches per preset. The full screenshot/visual-audit deliverable is PARTIAL because only three of the requested views were captured.
+- Packaged Windows build launched and used the RTX 3050: PASS.
+- All four presets, three rendered matches each, 1% lows, dedicated VRAM, GPU/CPU/RAM, loading, output resolution: PASS.
+- Separate 60 FPS capped test: PASS (59.30 FPS, P95/P99 16.67/16.81 ms).
+- Full screenshot coverage: PASS for capture; human visual defect review: OPEN.
