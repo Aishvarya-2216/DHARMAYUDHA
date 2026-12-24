@@ -80,7 +80,8 @@ private:
     double Accumulator = 0;
     float Shake = 0;
     uint64 PeakRAM = 0, PeakVRAM = 0;
-    int32 Matches = 0;
+    int32 Matches = 0, FrameIndex = 0, SpikeCount = 0;
+    float MaxSpikeMs = 0.0f;
     bool InUltimate = false;
     bool Benchmark = false, Capture = false, CaptureAll = false, CaptureDone = false;
     int32 CaptureStep = 0, CaptureHold = 0;

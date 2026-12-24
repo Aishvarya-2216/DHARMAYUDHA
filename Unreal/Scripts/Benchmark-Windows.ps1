@@ -24,6 +24,8 @@ $start = Get-Date
 $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
 $peakRam = 0
 $peakVram = $null
+$peakGpuNvidia = 0.0
+$peakVramNvidia = 0
 $cpuPeak = 0.0
 $prevCpu = [double]$process.TotalProcessorTime.TotalSeconds
 $prevWall = (Get-Date).ToUniversalTime()
@@ -50,6 +52,16 @@ try {
                     $loadSeconds = [math]::Round(($nowWall - $start.ToUniversalTime()).TotalSeconds, 2)
                 }
             } catch {}
+        }
+        $nvidia = & nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader,nounits 2>$null | Select-Object -First 1
+        if ($nvidia) {
+            $parts = $nvidia -split ','
+            if ($parts.Count -ge 2) {
+                $gpuN = [double]::Parse($parts[0].Trim(), [Globalization.CultureInfo]::InvariantCulture)
+                $vramN = [int64]::Parse($parts[1].Trim(), [Globalization.CultureInfo]::InvariantCulture)
+                $peakGpuNvidia = [Math]::Max($peakGpuNvidia, $gpuN)
+                $peakVramNvidia = [Math]::Max($peakVramNvidia, $vramN)
+            }
         }
         if ($hasGpuCounter) {
             try {
@@ -84,6 +96,7 @@ try {
         frames = if ($perf) { ($perf -split 'frames=')[1] -split ' ' | Select-Object -First 1 } else { $null }
         mean_fps = if ($perf) { ($perf -split 'mean_fps=')[1] -split ' ' | Select-Object -First 1 } else { $null }
         p1_ms = if ($perf) { ($perf -split 'p1_ms=')[1] -split ' ' | Select-Object -First 1 } else { $null }
+        low1_fps = if ($perf) { [math]::Round(1000.0 / [double]($perf -split 'p99_ms=')[1].Split(' ')[0], 1) } else { $null }
         p95_ms = if ($perf) { ($perf -split 'p95_ms=')[1] -split ' ' | Select-Object -First 1 } else { $null }
         p99_ms = if ($perf) { ($perf -split 'p99_ms=')[1] -split ' ' | Select-Object -First 1 } else { $null }
         max_ms = if ($perf) { ($perf -split 'max_ms=')[1] -split ' ' | Select-Object -First 1 } else { $null }
@@ -91,8 +104,9 @@ try {
         peak_rhi_texture_mib = if ($perf) { ($perf -split 'peak_rhi_texture_MiB=')[1] -split ' ' | Select-Object -First 1 } else { $null }
         peak_process_ram_mib = [math]::Round($peakRam / 1MB, 1)
         peak_cpu_percent = [math]::Round($cpuPeak, 1)
-        peak_gpu_util_percent = if ($samples) { [math]::Round((($samples | Measure-Object -Property gpu_util_percent -Maximum).Maximum), 1) } else { 0 }
-        peak_dedicated_vram_mib = if ($null -ne $peakVram) { [math]::Round($peakVram / 1MB, 1) } else { $null }
+        peak_gpu_util_percent = [math]::Round($peakGpuNvidia, 1)
+        peak_dedicated_vram_mib = if ($null -ne $peakVramNvidia) { [math]::Round($peakVramNvidia, 1) } else { if ($null -ne $peakVram) { [math]::Round($peakVram / 1MB, 1) } else { $null } }
+        peak_gpu_util_process_counter = if ($samples) { [math]::Round((($samples | Measure-Object -Property gpu_util_percent -Maximum).Maximum), 1) } else { 0 }
         loading_seconds = $loadSeconds
         output_line = $output
     } | ConvertTo-Json | Set-Content -LiteralPath $jsonPath -Encoding UTF8

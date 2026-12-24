@@ -621,7 +621,15 @@ void ALankaMode::RecordFrame(float DeltaSeconds)
 {
     if (Battle.State == Phase::Fight)
     {
-        FrameTimes.Add(DeltaSeconds * 1000);
+        const float Ms = DeltaSeconds * 1000.0f;
+        ++FrameIndex;
+        if (Ms > 250.0f)
+        {
+            ++SpikeCount;
+            MaxSpikeMs = FMath::Max(MaxSpikeMs, Ms);
+            UE_LOG(LogTemp, Warning, TEXT("DHARMA SPIKE frame=%d ms=%.1f"), FrameIndex, Ms);
+        }
+        FrameTimes.Add(Ms);
         if (FrameTimes.Num() % 60 == 1)
         {
             PeakRAM = FMath::Max(PeakRAM, FPlatformMemory::GetStats().UsedPhysical);
@@ -648,6 +656,7 @@ void ALankaMode::FinishBenchmark()
            FrameTimes[FMath::FloorToInt((FrameTimes.Num() - 1) * 0.95)],
            FrameTimes[FMath::FloorToInt((FrameTimes.Num() - 1) * 0.99)], FrameTimes.Last(),
            PeakRAM / 1048576.0, PeakVRAM / 1048576.0);
+        UE_LOG(LogTemp, Display, TEXT("DHARMA SPIKES count=%d max_ms=%.1f"), SpikeCount, MaxSpikeMs);
         if (GEngine && GEngine->GetGameUserSettings())
         {
             const FIntPoint Resolution = GEngine->GetGameUserSettings()->GetScreenResolution();
