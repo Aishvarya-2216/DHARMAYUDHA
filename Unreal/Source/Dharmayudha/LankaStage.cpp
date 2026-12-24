@@ -10,7 +10,7 @@
 #include "Engine/PointLight.h"
 #include "Engine/PostProcessVolume.h"
 #include "Engine/SkyLight.h"
-#include "Engine/SkyAtmosphere.h"
+#include "Components/SkyAtmosphereComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Misc/Paths.h"
 #include "NiagaraFunctionLibrary.h"
@@ -217,7 +217,8 @@ void ALankaMode::Impact(const Contact& Event)
     for (int32 Index = 0; Index < Count && Particles.Num() < 180; ++Index)
     {
         const FVector Velocity(Effects.FRandRange(-390, 390), Effects.FRandRange(-115, 115), Effects.FRandRange(-220, 310));
-        Particles.Add({FVector(Event.Position.X, Event.Position.Y, Event.Position.Z), Velocity, 0, Effects.FRandRange(0.11f, 0.29f), Effects.FRandRange(0.012f, 0.037f), Blue});
+        Particles.Add({FVector(Event.Position.X, Event.Position.Y, Event.Position.Z), Velocity, 0, static_cast<float>(Effects.FRandRange(0.11, 0.29)),
+                       static_cast<float>(Effects.FRandRange(0.012, 0.037)), Blue});
     }
     if (Capture && !CapturedAction && Battle.State == Phase::Fight && Heavy)
     {

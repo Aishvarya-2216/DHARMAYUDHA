@@ -1,13 +1,15 @@
 # Unreal migration build status
 
-## Verified on the development laptop
+The original denial and file hashes below are retained as historical evidence. See [Phase 0.1 results](PHASE_0_1.md) for the retry after the laptop owner resolved the restriction and [Windows development and file review](WINDOWS_DEVELOPMENT.md) for the separate development environment and submission options.
+
+## Verified before the Phase 0.1 retry
 
 - The `unreal-engine-migration` branch was created from `main` at `6ead710`. All tracked Godot files and assets match that revision. The Unreal project is under `Unreal/`.
 - Unreal Engine 5.9 ran its asset verification commandlet successfully. Rama has 104 imported bones and all 17 clips used by his gameplay and menu. Ravana has 86 imported bones and all 18 clips he uses. The weapon attachment bones, foot and toe bones, Lanka map, material assets and Niagara system loaded.
 - All 14 attack records match `warrior.gd` for clip, startup, active frames, recovery, reach, damage, hit height and stun.
 - Visual Studio 2022 17.14 and Windows SDK 10.0.26100 were detected after setup. MSVC compiled and linked the standalone combat and test sources with C++20 and warning level 4. Windows rejected the resulting console executable before its tests ran.
 
-## Exact Windows blocker
+## Original Windows blocker
 
 Code Integrity event **3077** records Unreal's bundled `dotnet.exe` trying to load `Unreal/Intermediate/Build/BuildRules/DharmayudhaModuleRules.dll`. Event 3033 also records the rejection. The DLL had no Authenticode signature.
 
@@ -33,4 +35,4 @@ Microsoft can review the exact binary. A later build may generate a different fi
 
 ## Pending native validation
 
-No playable Unreal Windows package was produced. The three complete Rama vs. Ravana matches, manual input and collision checks, gameplay screenshots, and RTX 3050 FPS, frame times, RAM and dedicated VRAM remain unmeasured. Rendering quality, controller operation, weapon alignment and animation clipping or foot sliding still need in-game review. The arena geometry and fighter material imports are a first pass. Dedicated skin, hair and face refinements remain outstanding. Confirm the third-party rights in [ASSETS.md](ASSETS.md) before public distribution.
+The Development Editor target and headless launch were validated in Phase 0.1. A playable Windows package, rendered matches, manual input and collision checks, gameplay screenshots, and RTX 3050 benchmarking remain pending. Confirm the third-party rights in [ASSETS.md](ASSETS.md) before public distribution.

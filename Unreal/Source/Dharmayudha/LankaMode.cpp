@@ -10,7 +10,7 @@
 #include "RHIStats.h"
 #include "Misc/CommandLine.h"
 #include "Engine/Engine.h"
-#include "Engine/GameUserSettings.h"
+#include "GameFramework/GameUserSettings.h"
 #include "Engine/SkeletalMesh.h"
 #include "InputKeyEventArgs.h"
 #include "HAL/PlatformMemory.h"
@@ -169,7 +169,7 @@ void ALankaMode::CreateFighters()
         {
             if ((Index == 0 && Slot >= static_cast<int32>(Move::Chandrahasa)) ||
                 (Index == 1 && Slot >= static_cast<int32>(Move::Agneyastra) && Slot <= static_cast<int32>(Move::Brahmastra))) { continue; }
-            Load(UTF8_TO_TCHAR(Data(static_cast<Move>(Slot)).Clip));
+            Load(UTF8_TO_TCHAR(Data(static_cast<Duel::Move>(Slot)).Clip));
         }
         UE_LOG(LogTemp, Display, TEXT("DHARMA RIG %s mesh=%d bones=%d clips=%d"), *Name,
                Rig[Index]->GetSkeletalMeshAsset() != nullptr, Rig[Index]->GetNumBones(), Clips.Num());
@@ -407,7 +407,7 @@ bool ALankaMode::OnPress(FKey Key)
     {
         if (Bound(Step)) { Battle.Sidestep(); }
         constexpr int32 Actions[] = {Jab, Cross, Kick, Roundhouse, Special, Jump, Throw};
-        constexpr Move Commands[] = {Move::Jab, Move::Cross, Move::Kick, Move::Round, Move::Special, Move::Jump, Move::Throw};
+        constexpr Duel::Move Commands[] = {Move::Jab, Move::Cross, Move::Kick, Move::Round, Move::Special, Move::Jump, Move::Throw};
         for (int32 Index = 0; Index < UE_ARRAY_COUNT(Actions); ++Index)
         {
             if (Bound(Actions[Index])) { Pending = Commands[Index]; }

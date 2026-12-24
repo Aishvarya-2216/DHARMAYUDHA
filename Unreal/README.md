@@ -4,7 +4,7 @@ The Unreal project is on branch `unreal-engine-migration`. The original Godot pr
 
 ## Build and launch on Windows
 
-1. Install or locate Unreal Engine 5.9. Install Visual Studio 2022 17.14 with Desktop development with C++, MSVC v143 x64/x86, and Windows SDK 10.0.26100. These components were detected on the development laptop. [Epic's setup guide](https://dev.epicgames.com/documentation/unreal-engine/setting-up-visual-studio-development-environment-for-cplusplus-projects-in-unreal-engine)
+1. Install or locate Unreal Engine 5.9. Install Visual Studio 2022 17.14 with Desktop development with C++, MSVC v143 x64/x86, Windows SDK 10.0.26100, and the .NET Framework 4.8.1 Developer Pack. [Epic's setup guide](https://dev.epicgames.com/documentation/unreal-engine/setting-up-visual-studio-development-environment-for-cplusplus-projects-in-unreal-engine), [Microsoft Developer Pack](https://dotnet.microsoft.com/en-us/download/dotnet-framework/net481)
 2. After the local development binaries have an approved execution route, run `.\Unreal\Scripts\Package-Windows.ps1` from the repository root. The script reads the registered engine path. For another installation, add `-Engine "D:\Epic Games\UE_5.9"`. The package is expected at `Unreal\Build\Windows\Windows`.
 3. Extract or copy the entire `Windows` folder and run `Dharmayudha.exe` from it. Keep the `Dharmayudha` and `Engine` subfolders beside the launcher. For development, open `Unreal\Dharmayudha.uproject` in Unreal and play the Lanka map.
 4. Open Settings to select a graphics preset. Medium is the default for the 4 GB RTX 3050 target. F11 toggles borderless fullscreen and windowed mode.

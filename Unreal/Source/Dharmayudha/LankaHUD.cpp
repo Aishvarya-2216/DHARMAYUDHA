@@ -138,9 +138,9 @@ void ALankaHUD::DrawHUD()
         const float MeterX = Index ? X + 462 : X;
         Draw.Rect(MeterX, 118, 310, 8, Dark);
         Draw.Rect(MeterX, 118, 3.1f * Unit.Meter, 8, Unit.Meter == 100 ? FLinearColor::White : Gold);
-        const FString Role = MatchState.Demo || MatchState.Human != Index ?
+        const FString FighterRole = MatchState.Demo || MatchState.Human != Index ?
             (MatchState.Training ? TEXT("  /  PRACTICE") : TEXT("  /  CPU")) : TEXT("  /  P1");
-        Draw.Text(FString(Names[Index]) + Role, X, 36, 1.05f, Paper);
+        Draw.Text(FString(Names[Index]) + FighterRole, X, 36, 1.05f, Paper);
         for (int32 Slot = 0; Slot < 2; ++Slot)
         {
             const float Marker = Index ? X + 14 + Slot * 23 : X + Width - 25 - Slot * 23;
@@ -163,8 +163,8 @@ void ALankaHUD::DrawHUD()
     if (Mode->FlashSeconds > 0 && !Mode->Feedback.IsEmpty()) { Draw.Text(Mode->Feedback, 960, 174, 1.18f, Gold, true); }
     for (int32 Index = 0; Index < 2; ++Index)
     {
-        const Move Attack = MatchState.Units[Index].Current;
-        if (Attack >= Move::Agneyastra)
+        const Duel::Move Attack = MatchState.Units[Index].Current;
+        if (Attack >= Duel::Move::Agneyastra)
         {
             Draw.Text(UTF8_TO_TCHAR(Data(Attack).Name), Index == 0 ? 510 : 1410, 927, 1.52f, Gold, true, true);
         }
