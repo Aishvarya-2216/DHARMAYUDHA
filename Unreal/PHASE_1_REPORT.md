@@ -47,6 +47,19 @@ Verified on the fixed GLB: nine head bones, all parented to `mixamorig:Head`, ar
 
 This fixes the floating/disconnected-head mechanism but does not by itself create ten artistically designed heads, optimized secondary-head animation, or a boss entrance.
 
+## 3b. Executed Blender upgrade (Garments, armour, crown, subdivision, renders)
+
+`Unreal/Scripts/Blender/upgrade_characters.py` was executed on separate copies and produced:
+
+- `Rama_Upgraded.glb`: subdivided body (32,248 verts), saffron dhoti with cloud folds, gold belt, arm bangles, bow string parts retained; 43 objects.
+- `Ravana_Upgraded.glb`: subdivided body (71,819 verts), black metal chest plate, seven-spike gold crown; 31 objects.
+- Render evidence in `Unreal/Screenshots/Phase01/Blender/`: Rama/Ravana front, side, rear and face.
+- Duplicate object cleanup was applied; the generated exports contain 20/19 meshes respectively.
+
+The Icosphere in the imported inspection is held in Blender's `glTF_not_exported` collection, so it is not a visible scene object; it remains a GLB node that must be stripped for a clean import.
+
+This is a real procedural upgrade layered over the existing base meshes. It does not replace the base anatomy/facial topology with MetaHuman-quality geometry, and the ten secondary heads still need artist-designed geometry/animation before AAA approval.
+
 ## 4. LOD and texture pipeline
 
 Generated with the existing Blender automation on separate copies:
