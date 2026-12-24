@@ -29,7 +29,7 @@
 
 ## Recommended Phase 1 tasks
 
-1. Complete human visual review of the 19 captures and fix any framing/defect issues.
+1. Complete human visual review of the 18 captures and fix any framing/defect issues.
 2. Build Shipping configuration and run the same regression/benchmark suite as a release gate.
 3. Address material/texture resolution, animation validation and lighting configuration identified by the visual audit.
 4. Only then start Phase 1.
