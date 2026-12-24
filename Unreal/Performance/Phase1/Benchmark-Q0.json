@@ -1,0 +1,19 @@
+﻿{
+    "quality":  0,
+    "frames":  "9143",
+    "mean_fps":  "135.21",
+    "p1_ms":  "3.45",
+    "low1_fps":  42,
+    "p95_ms":  "9.84",
+    "p99_ms":  "23.79",
+    "max_ms":  "400.00",
+    "peak_working_set_mib":  "1055.7",
+    "peak_rhi_texture_mib":  "143.5",
+    "peak_process_ram_mib":  1070.5,
+    "peak_cpu_percent":  28.2,
+    "peak_gpu_util_percent":  64,
+    "peak_dedicated_vram_mib":  1928,
+    "peak_gpu_util_process_counter":  6.3,
+    "loading_seconds":  32.89,
+    "output_line":  "[2026.12.24-09.39.42:830][578]LogTemp: Display: DHARMA OUTPUT resolution=1920x1080 scalability=-1"
+}
