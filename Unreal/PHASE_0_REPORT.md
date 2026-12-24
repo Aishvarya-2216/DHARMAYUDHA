@@ -13,7 +13,7 @@
 ## Evidence
 
 - Commit `62e307e` — first packaged GPU benchmark and baseline report.
-- Commit with the complete Phase 0.5 evidence — updated `Unreal/PERFORMANCE_BASELINE.md`, `Unreal/PHASE_0_REPORT.md`, 17 screenshots and benchmark JSON/CSV/log files.
+- Commit `328a6a2` — full screenshot coverage and instrumented benchmarks.
 - `Unreal/PERFORMANCE_BASELINE.md` — actual results: Low 175.96 FPS, Medium 138.37, High 125.43, Ultra 123.99; P1 3.49-5.56 ms; P99 9.69-15.71 ms; dedicated VRAM 430.3-612.7 MiB; process RAM 1093.0-1217.5 MiB; load 32.56-36.93 s.
 - 60 FPS capped High test: 59.30 FPS, P95 16.67 ms, P99 16.81 ms, 400 ms max spike.
 - `Unreal/Screenshots/Phase05/` — 1920x1080 captures for menu, select, Rama/Ravana full body and face, wide Lanka, punch/kick impact, blocking, hit reaction, both ultimates, knockout and victory.
@@ -29,7 +29,7 @@
 
 ## Recommended Phase 1 tasks
 
-1. Complete human visual review of the 17 captures and fix any framing/defect issues.
+1. Complete human visual review of the 19 captures and fix any framing/defect issues.
 2. Build Shipping configuration and run the same regression/benchmark suite as a release gate.
 3. Address material/texture resolution, animation validation and lighting configuration identified by the visual audit.
 4. Only then start Phase 1.
