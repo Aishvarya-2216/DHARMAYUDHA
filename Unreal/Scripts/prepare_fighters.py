@@ -28,6 +28,12 @@ def prepare(source, destination):
     raw = source.read_bytes()
     json_size = struct.unpack_from("<I", raw, 12)[0]
     doc = json.loads(raw[20:20 + json_size])
+    # Interchange's metadata reader expects string-valued asset extras.
+    # Keep the attribution payload as JSON text in this derived import copy.
+    extras = doc["asset"].get("extras", {})
+    for key, value in extras.items():
+        if isinstance(value, (list, dict)):
+            extras[key] = json.dumps(value, ensure_ascii=False)
     binary = bytearray(raw[28 + json_size:])
     nodes, meshes = doc["nodes"], doc["meshes"]
     scene = doc["scenes"][0]["nodes"]
