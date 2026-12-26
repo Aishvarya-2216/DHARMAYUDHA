@@ -1,17 +1,22 @@
 #include "LankaMode.h"
 
+#include "Camera/CameraActor.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/PointLight.h"
 #include "Engine/PostProcessVolume.h"
 #include "Engine/SkyLight.h"
-#include "Components/SkyAtmosphereComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/Paths.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
@@ -33,6 +38,7 @@ UInstancedStaticMeshComponent* Instances(AActor* Owner, const TCHAR* ObjectName,
     Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *Path));
     Mesh->SetMaterial(0, StageMaterial(Material));
     Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Mesh->SetMobility(EComponentMobility::Movable);
     Mesh->RegisterComponent();
     return Mesh;
 }
@@ -42,146 +48,221 @@ void Place(UInstancedStaticMeshComponent* Mesh, const FVector& Position, const F
     Mesh->AddInstance(FTransform(FRotator(0, Yaw, Roll), Position, Scale), true);
 }
 
+void Ball(UInstancedStaticMeshComponent* Mesh, double X, double Y, double Z, double Diameter)
+{
+    Place(Mesh, FVector(X, Y, Z), FVector(Diameter / 100.0));
+}
+
 void Beam(UInstancedStaticMeshComponent* Mesh, const FVector& A, const FVector& B, float Width)
 {
     const FVector Direction = B - A;
     Mesh->AddInstance(FTransform(Direction.Rotation(), (A + B) * 0.5, FVector(Direction.Size() / 100.0, Width, Width)), true);
+}
+
+// A broken, tapered perimeter keeps feet and impact poses visible.
+void ShockFront(UInstancedStaticMeshComponent* Mesh, const FVector& Centre, double Radius, float Width, double Phase)
+{
+    for (int32 I = 0; I < 64; ++I)
+    {
+        if (I % 16 >= 14) { continue; }
+        const double A = Phase + I * PI / 32.0;
+        const double B = A + PI / 32.0;
+        const FVector Start = Centre + FVector(FMath::Cos(A), FMath::Sin(A), 0) * Radius;
+        const FVector End = Centre + FVector(FMath::Cos(B), FMath::Sin(B), 0) * Radius;
+        Beam(Mesh, Start, End, Width * (1.f - (I % 16) / 16.f));
+    }
+}
+
+// Artist-authored modules use centimetres and retain their common Blender origin.
+UInstancedStaticMeshComponent* TerraceModule(AActor* Owner, const TCHAR* Name, const TCHAR* Finish)
+{
+    const FString Path = FString::Printf(TEXT("/Game/Lanka/Terrace/%s.%s"), Name, Name);
+    auto* Mesh = NewObject<UInstancedStaticMeshComponent>(Owner, FName(Name));
+    Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *Path));
+    Mesh->SetMaterial(0, StageMaterial(Finish));
+    Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Mesh->SetMobility(EComponentMobility::Static);
+    Mesh->RegisterComponent();
+    return Mesh;
 }
 }
 
 void ALankaMode::CreateStage()
 {
     AActor* Architecture = GetWorld()->SpawnActor<AActor>();
-    auto* Floor = Instances(Architecture, TEXT("Courtyard"), TEXT("Plane"), TEXT("Courtyard"));
-    auto* Stone = Instances(Architecture, TEXT("Masonry"), TEXT("Cube"), TEXT("Basalt"));
-    auto* Trim = Instances(Architecture, TEXT("CarvedStone"), TEXT("Cube"), TEXT("Sandstone"));
-    auto* Brass = Instances(Architecture, TEXT("Gilding"), TEXT("Cube"), TEXT("Gold"));
-    auto* Dark = Instances(Architecture, TEXT("ShadowedRecesses"), TEXT("Cube"), TEXT("Obsidian"));
-    auto* Columns = Instances(Architecture, TEXT("Columns"), TEXT("Cylinder"), TEXT("Sandstone"));
-    auto* Rubble = Instances(Architecture, TEXT("Rubble"), TEXT("Cube"), TEXT("Basalt"));
-    auto* Peaks = Instances(Architecture, TEXT("Mountains"), TEXT("Cone"), TEXT("Basalt"));
-    auto* Braziers = Instances(Architecture, TEXT("Braziers"), TEXT("Cone"), TEXT("Gold"));
-    auto* Coals = Instances(Architecture, TEXT("Coals"), TEXT("Sphere"), TEXT("Ember"));
-    Place(Floor, FVector(0, 0, -0.8), FVector(30, 16, 1));
-    Place(Stone, FVector(0, 535, 30), FVector(27, 1.8, 0.58));
-    Place(Trim, FVector(0, 515, 66), FVector(27, 1.55, 0.16));
-    Place(Brass, FVector(0, 450, 64), FVector(26, 0.04, 0.05));
+    auto* Floor = TerraceModule(Architecture, TEXT("TerraceSlab"), TEXT("DampSlate"));
+    auto* Railing = TerraceModule(Architecture, TEXT("LionCourtRail"), TEXT("CarvedBasalt"));
+    auto* Jali = TerraceModule(Architecture, TEXT("LotusJali"), TEXT("BurnishedBrass"));
+    auto* Inlay = TerraceModule(Architecture, TEXT("SuryaInlay"), TEXT("BurnishedBrass"));
+    Inlay->SetCastShadow(false);
+    Jali->SetCastShadow(false);
+    // Keep the near edge clear of the match camera and the playable lane.
+    for (int32 Row = -7; Row <= 2; ++Row)
+    {
+        for (int32 Tile = -9; Tile <= 9; ++Tile)
+        {
+            const int32 Turn = (Tile * 17 + Row * 7 + Tile * Row) & 3;
+            Place(Floor, FVector(Tile * 150, Row * 150, 0), FVector::OneVector, 90.f * Turn);
+        }
+    }
+    Place(Inlay, FVector::ZeroVector, FVector::OneVector);
+    for (int32 Bay = -11; Bay <= 11; ++Bay)
+    {
+        if (FMath::Abs(Bay) < 4) { continue; }
+        const FVector Base(Bay * 120, 350, 0);
+        Place(Railing, Base, FVector::OneVector);
+        Place(Jali, Base, FVector::OneVector);
+    }
 
-    FRandomStream Shape(14621);
-    // Recessed gate and stepped tower at the far end of the palace courtyard.
-    Place(Dark, FVector(0, 1060, 210), FVector(5.4, 1.6, 4.2));
     for (int32 Side : {-1, 1})
     {
-        Place(Stone, FVector(Side * 392, 1030, 230), FVector(2.3, 2.5, 4.65));
-        Place(Trim, FVector(Side * 284, 905, 230), FVector(0.2, 0.26, 4.5));
-        Place(Brass, FVector(Side * 244, 911, 215), FVector(0.08, 0.1, 4.18));
-        for (int32 Panel = 1; Panel <= 8; ++Panel)
+        for (int32 Bay = 0; Bay < 11; ++Bay)
         {
-            Place(Trim, FVector(Side * (40 + Panel * 25), 948, 195), FVector(0.1, 0.1, 3.75));
-        }
-        for (int32 Bay = 0; Bay < 6; ++Bay)
-        {
-            const double X = Side * (520 + Bay * 215);
-            Place(Stone, FVector(X + Side * 105, 1080, 112), FVector(2.18, 1.4, 2.2));
-            Place(Stone, FVector(X + Side * 105, 1080, 357), FVector(2.18, 1.4, 0.75));
-            Place(Dark, FVector(X + Side * 107, 1090, 264), FVector(2.08, 0.24, 1.2));
-            Place(Columns, FVector(X, 905, 209), FVector(0.48, 0.48, 3.52));
-            Place(Trim, FVector(X, 905, 48), FVector(0.85, 0.85, 0.31));
-            Place(Trim, FVector(X, 905, 374), FVector(0.82, 0.74, 0.32));
-            for (int32 Course = 0; Course < 5; ++Course)
-            {
-                Place(Trim, FVector(X + Side * 105, 1007, 26 + Course * 42), FVector(2.1, 0.08, 0.055));
-            }
-        }
-    }
-    for (int32 Tier = 0; Tier < 8; ++Tier)
-    {
-        const double Z = 428 + Tier * 65;
-        const double Width = 10.4 - Tier * 1.11;
-        Place(Stone, FVector(0, 1020, Z), FVector(Width, 3.1 - Tier * 0.28, 0.62));
-        Place(Trim, FVector(0, 990, Z + 36), FVector(Width + 0.34, 3.24 - Tier * 0.28, 0.18));
-        Place(Brass, FVector(0, 827 + Tier * 14, Z + 45), FVector(Width + 0.41, 0.1, 0.05));
-        for (int32 Cap = -3; Cap <= 3; ++Cap)
-        {
-            Place(Dark, FVector(Cap * Width * 11, 846 + Tier * 14, Z + 15), FVector(0.27, 0.1, 0.28), 0, 0);
-            Place(Columns, FVector(Cap * Width * 12, 836 + Tier * 14, Z + 15), FVector(0.11, 0.11, 0.5));
-        }
-    }
-    for (int32 Index = 0; Index < 31; ++Index)
-    {
-        const float X = -4700 + Index * 330 + Shape.FRandRange(-140, 140);
-        const float Y = Shape.FRandRange(1900, 4500);
-        Place(Peaks, FVector(X, Y, -105), FVector(7 + Shape.FRandRange(0, 7), 7, Shape.FRandRange(7, 20)),
-              Shape.FRandRange(0, 360), Shape.FRandRange(-20, 20));
-    }
-    for (int32 Index = 0; Index < 94; ++Index)
-    {
-        const FVector P(Shape.FRandRange(-1550, 1550), Shape.FRandRange(345, 675), Shape.FRandRange(2, 27));
-        const float Size = Shape.FRandRange(0.11, 0.47);
-        Place(Rubble, P, FVector(Size, Size * 0.6, Size * 0.62), Shape.FRandRange(0, 360), Shape.FRandRange(-35, 35));
-    }
-    for (int32 Edge : {-1, 1})
-    {
-        Place(Trim, FVector(Edge * 715, 0, 4), FVector(0.44, 6.6, 0.09));
-        Place(Brass, FVector(Edge * 692, 0, 10), FVector(0.04, 5.5, 0.035));
-        for (int32 Offset : {520, 995})
-        {
-            const FVector P(Edge * Offset, 348, 0);
-            Place(Columns, P + FVector(0, 0, 48), FVector(0.45, 0.45, 0.96));
-            Place(Trim, P + FVector(0, 0, 9), FVector(0.72, 0.72, 0.18));
-            Place(Braziers, P + FVector(0, 0, 105), FVector(0.67, 0.67, 0.46), 0, 180);
-            Place(Coals, P + FVector(0, 0, 116), FVector(0.38, 0.38, 0.16));
-            auto* Light = GetWorld()->SpawnActor<APointLight>(P + FVector(0, 0, 154), FRotator::ZeroRotator);
-            auto* Component = CastChecked<UPointLightComponent>(Light->GetLightComponent());
-            Component->SetMobility(EComponentMobility::Movable);
-            Component->SetLightColor(FLinearColor(1.0, 0.24, 0.043));
-            Component->SetIntensity(4300);
-            Component->SetAttenuationRadius(420);
-            Component->SetCastShadows(false);
+            const FVector Base(Side * 1360, 290 - Bay * 120, 0);
+            Place(Railing, Base, FVector::OneVector, -90.f * Side);
+            Place(Jali, Base, FVector::OneVector, -90.f * Side);
         }
     }
 
-    auto* Sun = GetWorld()->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-21, -119, 0));
+    // --- Painted Lanka cyclorama attached to the camera (engine module updates its size per FOV). ---
+    if (Camera)
+    {
+        Matte = NewObject<UStaticMeshComponent>(Camera, TEXT("LankaMatte"));
+        Matte->SetupAttachment(Camera->GetRootComponent());
+        Matte->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")));
+        Matte->SetMaterial(0, StageMaterial(TEXT("RoyalCourtSkyline")));
+        Matte->SetRelativeLocation(FVector(6000, 0, 0));
+        // The engine plane's UVs run top-to-bottom along local -Y, so local Y maps to world down
+        // for the painting to stand upright in front of the camera.
+        Matte->SetRelativeRotation(FRotationMatrix::MakeFromXY(FVector(0, 1, 0), FVector(0, 0, -1)).Rotator());
+        Matte->SetCastShadow(false);
+        Matte->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Matte->bReceivesDecals = false;
+        Matte->RegisterComponent();
+        UpdateMatte(52.0f);
+    }
+
+    // --- Golden-hour lighting: warm low sun from camera-right, cool sky fill, lantern glow. ---
+    auto* Sun = GetWorld()->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-32, 62, 0));
     auto* SunLight = CastChecked<UDirectionalLightComponent>(Sun->GetLightComponent());
     SunLight->SetMobility(EComponentMobility::Movable);
     SunLight->SetAtmosphereSunLight(true);
-    SunLight->SetLightColor(FLinearColor(1, 0.68, 0.46));
-    SunLight->SetIntensity(6.8f);
+    SunLight->SetLightColor(FLinearColor(1.0f, 0.64f, 0.36f));
+    SunLight->SetIntensity(6.3f);
     SunLight->SetCastShadows(true);
-    auto* Fill = GetWorld()->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-33, 68, 0));
-    Fill->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-    Fill->GetLightComponent()->SetLightColor(FLinearColor(0.48, 0.66, 1));
-    Fill->GetLightComponent()->SetIntensity(3.6f);
-    Fill->GetLightComponent()->SetCastShadows(false);
+    SunLight->SetDynamicShadowDistanceMovableLight(5000.0f);
     GetWorld()->SpawnActor<ASkyAtmosphere>();
     auto* Sky = GetWorld()->SpawnActor<ASkyLight>();
     Sky->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-    Sky->GetLightComponent()->SetIntensity(0.35f);
-    Sky->GetLightComponent()->SetRealTimeCaptureEnabled(true);
+    Sky->GetLightComponent()->SetIntensity(0.9f);
+    Sky->GetLightComponent()->SetRealTimeCaptureEnabled(false);
+
+
     auto* Fog = GetWorld()->SpawnActor<AExponentialHeightFog>(FVector(0, 0, 40), FRotator::ZeroRotator);
-    Fog->GetComponent()->SetFogDensity(0.034f);
-    Fog->GetComponent()->SetFogHeightFalloff(0.42f);
-    Fog->GetComponent()->SetFogInscatteringColor(FLinearColor(0.23, 0.106, 0.089));
+    Fog->GetComponent()->SetFogDensity(0.001f);
+    Fog->GetComponent()->SetFogHeightFalloff(0.25f);
+    Fog->GetComponent()->SetFogInscatteringColor(FLinearColor(0.6f, 0.32f, 0.18f));
+    Fog->GetComponent()->SetFogMaxOpacity(0.12f);
+    Fog->GetComponent()->SetStartDistance(1000.0f);
+
     auto* Grade = GetWorld()->SpawnActor<APostProcessVolume>();
     Grade->bUnbound = true;
     Grade->Settings.bOverride_AutoExposureMethod = true;
     Grade->Settings.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;
     Grade->Settings.bOverride_AutoExposureBias = true;
-    Grade->Settings.AutoExposureBias = 0.15f;
+    Grade->Settings.AutoExposureBias = -0.15f;
     Grade->Settings.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
     Grade->Settings.AutoExposureApplyPhysicalCameraExposure = false;
     Grade->Settings.bOverride_BloomIntensity = true;
-    Grade->Settings.BloomIntensity = 0.38f;
+    Grade->Settings.BloomIntensity = 0.6f;
     Grade->Settings.bOverride_VignetteIntensity = true;
-    Grade->Settings.VignetteIntensity = 0.33f;
+    Grade->Settings.VignetteIntensity = 0.32f;
     Grade->Settings.bOverride_FilmGrainIntensity = true;
-    Grade->Settings.FilmGrainIntensity = 0.11f;
+    Grade->Settings.FilmGrainIntensity = 0.04f;
+    Grade->Settings.bOverride_ColorSaturation = true;
+    Grade->Settings.ColorSaturation = FVector4(1.0, 0.98, 1.0, 1.0);
+    Grade->Settings.bOverride_ColorContrast = true;
+    Grade->Settings.ColorContrast = FVector4(1.06, 1.06, 1.06, 1.0);
+    Grade->Settings.bOverride_ColorGain = true;
+    Grade->Settings.ColorGain = FVector4(1.03, 1.0, 0.96, 1.0);
+    Grade->Settings.bOverride_WhiteTemp = true;
+    Grade->Settings.WhiteTemp = 6200.0f;
+    Grade->Settings.bOverride_AmbientOcclusionIntensity = true;
+    Grade->Settings.AmbientOcclusionIntensity = 0.6f;
+
+    // Broad cool bounce across the fighting lane, independent of camera cuts.
+    for (int32 Side : {-1, 1})
+    {
+        auto* Bounce = GetWorld()->SpawnActor<APointLight>(FVector(Side * 320, -285, 235), FRotator::ZeroRotator);
+        auto* Fill = CastChecked<UPointLightComponent>(Bounce->GetLightComponent());
+        Fill->SetMobility(EComponentMobility::Movable);
+        Fill->SetLightColor(FLinearColor(0.73f, 0.83f, 1.0f));
+        Fill->SetIntensity(17200.f);
+        Fill->SetSourceRadius(95.f);
+        Fill->SetAttenuationRadius(855.f);
+        Fill->SetCastShadows(false);
+    }
+
+    auto* Lamps = TerraceModule(Architecture, TEXT("Deepam"), TEXT("TempleBronze"));
+    auto* Flames = Instances(Architecture, TEXT("LampFlames"), TEXT("Plane"), TEXT("LivingFlame"));
+    Flames->SetCastShadow(false);
+    Flames->SetReceivesDecals(false);
+    for (int32 Side : {-1, 1})
+    {
+        for (int32 Bay = 0; Bay < 3; ++Bay)
+        {
+            const FVector Base(Side * (354 + 365 * Bay), 286, 0);
+            Place(Lamps, Base, FVector::OneVector);
+            for (int32 Layer = 0; Layer < 3; ++Layer)
+            {
+                const FVector Scale(0.82 - 0.08 * Layer, 0.94 - 0.11 * Layer, 1);
+                Place(Flames, Base + FVector(0, 0, 109 + Scale.Y * 50), Scale, 60.f * Layer, 90.f);
+            }
+        }
+        auto* Lamp = GetWorld()->SpawnActor<APointLight>(FVector(Side * 354, 286, 149), FRotator::ZeroRotator);
+        LampLights[Side > 0] = Lamp;
+        auto* Glow = CastChecked<UPointLightComponent>(Lamp->GetLightComponent());
+        Glow->SetMobility(EComponentMobility::Movable);
+        Glow->SetLightColor(FLinearColor(1.f, 0.31f, 0.055f));
+        Glow->SetIntensity(4800.f);
+        Glow->SetAttenuationRadius(400.f);
+        Glow->SetSourceRadius(23.f);
+        Glow->SetCastShadows(false);
+    }
+
+    // Warm reflected light from the stair landing separates silhouettes from stone.
+    for (int32 Side : {-1, 1})
+    {
+        auto* Rim = GetWorld()->SpawnActor<APointLight>(FVector(Side * 170, 260, 215), FRotator::ZeroRotator);
+        auto* Light = CastChecked<UPointLightComponent>(Rim->GetLightComponent());
+        Light->SetMobility(EComponentMobility::Movable);
+        Light->SetLightColor(FLinearColor(1.f, .52f, .22f));
+        Light->SetIntensity(9700.f);
+        Light->SetSourceRadius(36.f);
+        Light->SetAttenuationRadius(575.f);
+        Light->SetCastShadows(false);
+    }
+
+    // A single shadowless flash light drives ultimate release and impact bursts.
+    FlashLight = GetWorld()->SpawnActor<APointLight>(FVector(0, 0, 200), FRotator::ZeroRotator);
+    auto* FlashComponent = CastChecked<UPointLightComponent>(FlashLight->GetLightComponent());
+    FlashComponent->SetMobility(EComponentMobility::Movable);
+    FlashComponent->SetLightColor(FLinearColor(1.0f, 0.72f, 0.34f));
+    FlashComponent->SetIntensity(0.0f);
+    FlashComponent->SetAttenuationRadius(1800.0f);
+    FlashComponent->SetCastShadows(false);
 
     AActor* VFX = GetWorld()->SpawnActor<AActor>();
     Fire = Instances(VFX, TEXT("FireFX"), TEXT("Cube"), TEXT("Ember"));
     Water = Instances(VFX, TEXT("WaterFX"), TEXT("Cube"), TEXT("Water"));
-    Sparks = Instances(VFX, TEXT("HeatFX"), TEXT("Sphere"), TEXT("Ember"));
-    for (auto* Effect : {Fire.Get(), Water.Get(), Sparks.Get()})
+    // Gold streaks, motes and sparks use stretched spheres; the deep-orange "Flame"
+    // material is reserved for fire so the two palettes do not wash into each other.
+    Sparks = Instances(VFX, TEXT("GoldFX"), TEXT("Sphere"), TEXT("GoldFlare"));
+    Core = Instances(VFX, TEXT("CoreFX"), TEXT("Sphere"), TEXT("FlameCore"));
+    Ring = Instances(VFX, TEXT("RingFX"), TEXT("Cube"), TEXT("GoldFlare"));
+    Orbs = Instances(VFX, TEXT("FlameOrbs"), TEXT("Sphere"), TEXT("Flame"));
+    CoreOrbs = Instances(VFX, TEXT("CoreOrbs"), TEXT("Sphere"), TEXT("FlameCore"));
+    for (auto* Effect : {Fire.Get(), Water.Get(), Sparks.Get(), Core.Get(), Ring.Get(), Orbs.Get(), CoreOrbs.Get()})
     {
         Effect->SetCastShadow(false);
         Effect->SetReceivesDecals(false);
@@ -189,15 +270,33 @@ void ALankaMode::CreateStage()
     Dust = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/Lanka/Effects/ImpactDust.ImpactDust"));
 }
 
+void ALankaMode::UpdateMatte(float Fov)
+{
+    if (!Matte) { return; }
+    constexpr float Distance = 6000.0f;
+    const float Width = 2.0f * Distance * FMath::Tan(FMath::DegreesToRadians(Fov * 0.5f));
+    const float Height = Width * 9.0f / 16.0f;
+    // The skyline tracks more slowly than the foreground. Overscan covers the
+    // exposed edges even at the ends of the playable lane and in a close-up.
+    const double Travel = FMath::Clamp(Camera->GetActorLocation().X / 750., -1., 1.);
+    const double Push = FMath::Clamp((50. - Fov) / 25., 0., 1.);
+    const double Scale = 1.065 + 0.09 * Push;
+    Matte->SetRelativeLocation(FVector(Distance, Width * Travel * .029, Height * (.016 + Push * .024)));
+    Matte->SetRelativeScale3D(FVector(Width * Scale / 100., Height * Scale / 100., 1.));
+}
+
 void ALankaMode::Impact(const Contact& Event)
 {
     const bool Guarded = Event.Outcome == Result::Guard || Event.Outcome == Result::Escape;
-    const bool Heavy = Data(Event.Which).Damage >= 18 && !Guarded;
-    Shake = Heavy ? 10.0f : 3.5f;
+    const bool Parried = Event.Outcome == Result::Parry;
+    const bool Heavy = Data(Event.Which).Damage >= 18 && !Guarded && !Parried;
+    const bool Ultimate = IsUltimate(Event.Which);
+    Shake = Ultimate ? 16.0f : (Parried ? 9.0f : (Heavy ? 10.0f : 3.5f));
     FlashSeconds = 0.5f;
     switch (Event.Outcome)
     {
     case Result::Guard: Feedback = TEXT("GUARD"); break;
+    case Result::Parry: Feedback = TEXT("PARRY!"); break;
     case Result::Escape: Feedback = TEXT("THROW BREAK"); break;
     case Result::Counter: Feedback = TEXT("COUNTER"); break;
     case Result::Wall: Feedback = TEXT("WALL HIT"); break;
@@ -206,19 +305,35 @@ void ALankaMode::Impact(const Contact& Event)
         Feedback = Chain > 1 ? FString::Printf(TEXT("%d HITS"), Chain) : FString();
         break;
     }
+    const FVector At(Event.Position.X, Event.Position.Y, Event.Position.Z);
     if (Dust && Quality > 0 && (Heavy || Data(Event.Which).Level == Height::Low))
     {
         UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Dust,
             FVector(Event.Position.X, Event.Position.Y + 22, 16), FRotator::ZeroRotator, FVector(0.8f),
             true, true, ENCPoolMethod::AutoRelease);
     }
-    const int32 Count = (Heavy ? 20 : 11) + Quality * 5;
-    const bool Blue = Guarded || Event.Which == Move::Varunastra;
-    for (int32 Index = 0; Index < Count && Particles.Num() < 180; ++Index)
+    const int32 Kind = Parried ? 3 : (Guarded ? 1 : (Ultimate || Heavy ? 3 : 2));
+    const int32 Count = (Parried ? 24 : (Ultimate ? 56 : (Heavy ? 26 : 14))) + Quality * 6;
+    for (int32 Index = 0; Index < Count && Particles.Num() < 320; ++Index)
     {
-        const FVector Velocity(Effects.FRandRange(-390, 390), Effects.FRandRange(-115, 115), Effects.FRandRange(-220, 310));
-        Particles.Add({FVector(Event.Position.X, Event.Position.Y, Event.Position.Z), Velocity, 0, static_cast<float>(Effects.FRandRange(0.11, 0.29)),
-                       static_cast<float>(Effects.FRandRange(0.012, 0.037)), Blue});
+        const FVector Velocity(Effects.FRandRange(-460, 460), Effects.FRandRange(-160, 160), Effects.FRandRange(-160, 420));
+        Particles.Add({At, Velocity, 0, static_cast<float>(Effects.FRandRange(0.16, 0.42)),
+                       static_cast<float>(Effects.FRandRange(0.006, 0.021)), Kind});
+    }
+    if (Ultimate || Heavy)
+    {
+        Rings.Add({FVector(Event.Position.X, Event.Position.Y, 6.0), 0.0f, Ultimate ? 0.55f : 0.34f, Ultimate ? 380.0f : 210.0f, Ultimate ? 3 : 2});
+        if (Ultimate)
+        {
+            Rings.Add({FVector(Event.Position.X, Event.Position.Y, 8.0), 0.0f, 0.75f, 620.0f, 2});
+            FlashPower = 90000.0f;
+            FlashLight->SetActorLocation(FVector(Event.Position.X, Event.Position.Y, 170.0));
+        }
+        else
+        {
+            FlashPower = FMath::Max(FlashPower, 18000.0f);
+            FlashLight->SetActorLocation(FVector(Event.Position.X, Event.Position.Y, 150.0));
+        }
     }
     if (Capture && !CapturedAction && Battle.State == Phase::Fight && Heavy)
     {
@@ -232,51 +347,213 @@ void ALankaMode::UpdateEffects(float DeltaSeconds)
     Fire->ClearInstances();
     Water->ClearInstances();
     Sparks->ClearInstances();
+    Core->ClearInstances();
+    Ring->ClearInstances();
+    Orbs->ClearInstances();
+    CoreOrbs->ClearInstances();
     const float Dt = FMath::Min(DeltaSeconds, 0.05f);
+    const float Time = GetWorld()->GetTimeSeconds();
+
+    // Free-flying sparks and embers.
     for (int32 Index = Particles.Num() - 1; Index >= 0; --Index)
     {
         Particle& P = Particles[Index];
         P.Age += Dt;
         if (P.Age >= P.Life) { Particles.RemoveAtSwap(Index); continue; }
         P.Position += P.Velocity * Dt;
-        P.Velocity.Z -= 130 * Dt;
-        const float Size = P.Size * (1 - P.Age / P.Life);
-        Beam(P.Blue ? Water.Get() : Fire.Get(), P.Position, P.Position + P.Velocity * (0.035f + Size), Size);
+        P.Velocity.Z -= 190 * Dt;
+        P.Velocity *= FMath::Max(0.0f, 1.0f - 1.6f * Dt);
+        const float Fade = 1 - P.Age / P.Life;
+        const float Size = P.Size * Fade;
+        UInstancedStaticMeshComponent* Mesh = P.Kind == 1 ? Water.Get() : (P.Kind == 3 ? Core.Get() : (P.Kind == 2 ? Sparks.Get() : Fire.Get()));
+        Beam(Mesh, P.Position, P.Position + P.Velocity * (0.03f + Size * 0.6f), Size);
     }
+
+    // Expanding shockwave rings.
+    for (int32 Index = Rings.Num() - 1; Index >= 0; --Index)
+    {
+        Shockwave& Wave = Rings[Index];
+        Wave.Age += Dt;
+        if (Wave.Age >= Wave.Life) { Rings.RemoveAtSwap(Index); continue; }
+        const float T = Wave.Age / Wave.Life;
+        const float Diameter = Wave.Radius * (0.25f + 0.75f * FMath::Sqrt(T));
+        const float Thickness = 1.0f - T * 0.75f;
+        ShockFront(Ring.Get(), Wave.Position, Diameter * 0.5, 0.018f * Thickness, T * 0.4);
+    }
+
+    // Projectile trails: bright core, golden sheath and trailing sparks.
     for (const Shot& Projectile : Battle.Shots)
     {
-        auto* Trail = Projectile.Which == Move::Varunastra ? Water.Get() : Fire.Get();
-        const float Size = Projectile.Which == Move::Brahmastra ? 0.055f : 0.022f;
+        const bool Blue = Projectile.Which == Move::Varunastra;
+        const bool Ultimate = Projectile.Which == Move::Brahmastra;
         const FVector Tip(Projectile.Tip.X, Projectile.Tip.Y, Projectile.Tip.Z);
-        Beam(Trail, Tip - FVector(Projectile.Direction * 102, 0, 0), Tip, Size);
-        Place(Sparks, Tip, FVector(Size * 2.8f));
+        const FVector Tail = Tip - FVector(Projectile.Direction * (Ultimate ? 135.0 : 95.0), 0, 0);
+        Beam(Blue ? Water.Get() : Sparks.Get(), Tail, Tip, Ultimate ? 0.024f : 0.013f);
+        Beam(Core.Get(), Tail + FVector(Projectile.Direction * 30.0, 0, 0), Tip, Ultimate ? 0.012f : 0.007f);
+        Ball(CoreOrbs.Get(), Tip.X, Tip.Y, Tip.Z, Ultimate ? 5.0 : 3.0);
+        if (Ultimate)
+        {
+            // Arrowhead and two counterposed strands follow the simulated projectile.
+            for (int32 Side : {-1, 1})
+            {
+                const FVector Wing = Tip + FVector(-Projectile.Direction * 16, 0, Side * 6);
+                Beam(Ring.Get(), Wing, Tip, 0.016f);
+                Beam(Ring.Get(), Wing, Tip - FVector(Projectile.Direction * 11, 0, 0), 0.009f);
+                FVector Last = Tip;
+                for (int32 Step = 1; Step <= 32; ++Step)
+                {
+                    const double T = Step / 32.0;
+                    const double Angle = T * PI * 3 + Time * 14;
+                    const FVector Strand = Tip + (Tail - Tip) * T +
+                        FVector(0, FMath::Cos(Angle), FMath::Sin(Angle)) * (Side * 11 * FMath::Sin(T * PI));
+                    Beam(Ring.Get(), Last, Strand, 0.009f * (1.0f - 0.8f * T));
+                    Last = Strand;
+                }
+            }
+            for (int32 Trail = 0; Trail < 3; ++Trail)
+            {
+                const FVector P = Tip - FVector(Projectile.Direction * Effects.FRandRange(20, 150), Effects.FRandRange(-18, 18), Effects.FRandRange(-18, 18));
+                Particles.Add({P, FVector(-Projectile.Direction * Effects.FRandRange(60, 220), Effects.FRandRange(-90, 90), Effects.FRandRange(-40, 140)),
+                               0, static_cast<float>(Effects.FRandRange(0.2, 0.5)), static_cast<float>(Effects.FRandRange(0.004, 0.012)), 2});
+            }
+            FlashLight->SetActorLocation(Tip);
+            FlashPower = FMath::Max(FlashPower, 42000.0f);
+        }
     }
-    // The telegraph remains visible on all quality tiers so that the startup can be read.
+
+    // Ultimate charge-up: golden motes spiral into Rama's bow; dark embers rise around Ravana.
     for (int32 Index = 0; Index < 2; ++Index)
     {
         const Fighter& Unit = Battle.Units[Index];
-        if (Unit.Current < Move::Chandrahasa || Unit.Frame < Data(Unit.Current).Startup - 2 ||
-            Unit.Frame > Data(Unit.Current).Startup + Data(Unit.Current).Active + 6) { continue; }
-        const bool Ultimate = Unit.Current == Move::Nightfall;
-        const float Reach = FMath::Min(330.0f, Data(Unit.Current).Reach);
-        const FVector Origin(Unit.Position.X, Unit.Position.Y, Unit.Position.Z);
-        FVector Previous = Origin + FVector(0, -13, 259);
-        for (int32 Segment = 1; Segment <= 14; ++Segment)
+        const Attack& AttackData = Data(Unit.Current);
+        if (Unit.Current == Move::Brahmastra && Unit.Frame <= AttackData.Startup)
         {
-            const double T = Segment / 14.0;
-            const FVector ArcPoint = Origin + FVector(Unit.Facing * Reach * T, -13, 259 - 233 * T * T);
-            Beam(Fire, Previous, ArcPoint, (Ultimate ? 0.082f : 0.043f) * static_cast<float>(T));
-            Previous = ArcPoint;
+            const float Charge = FMath::Clamp(Unit.Frame / static_cast<float>(AttackData.Startup), 0.0f, 1.0f);
+            const FName Bow(TEXT("Kodanda_Bow_Socket"));
+            const FVector Hand = Rig[0]->DoesSocketExist(Bow) ? Rig[0]->GetSocketLocation(Bow) :
+                FVector(Unit.Position.X + Unit.Facing * 93.0, Unit.Position.Y, Unit.Position.Z + 147.0);
+            // Tapered solar arcs sit behind the archer, clear of the bowstring.
+            const FVector Halo(Unit.Position.X - Unit.Facing * 12, Unit.Position.Y + 42, Unit.Position.Z + 137);
+            for (int32 Layer = 0; Layer < 3; ++Layer)
+            {
+                const double R = (48 + Layer * 14) * (.7 + .3 * Charge);
+                const double Start = Time * (Layer == 1 ? -.9 : .75) + Layer * 2.1;
+                for (int32 I = 0; I < 70; ++I)
+                {
+                    const double Angle = Start + I * PI / 44.;
+                    const FVector A = Halo + FVector(FMath::Cos(Angle) * R, 0, FMath::Sin(Angle) * R);
+                    const FVector B = Halo + FVector(FMath::Cos(Angle + PI / 44.) * R, 0, FMath::Sin(Angle + PI / 44.) * R);
+                    Beam(Ring.Get(), A, B, (.005f + .01f * Charge) * FMath::Sin(PI * (I + .5f) / 70.f));
+                    if (I % 2 == 0 && Quality > 0)
+                    {
+                        const FVector P = A + (A - Halo) * (.24 * FMath::Sin(Angle * 13. + Time * 4.));
+                        Beam(Sparks.Get(), P, P + (B - A) * .45, .012f);
+                    }
+                }
+            }
+            for (int32 Mote = 0; Mote < 30; ++Mote)
+            {
+                const float Angle = Time * 7.0f + Mote * (2.0f * PI / 30.0f);
+                const double Radius = 18.0 + 170.0 * (1.0 - Charge) * (0.55 + 0.45 * FMath::Sin(Mote * 1.7f));
+                const FVector P = Hand + FVector(FMath::Cos(Angle) * Radius, FMath::Sin(Angle) * Radius * 0.55, FMath::Sin(Angle * 1.6f + Mote) * Radius * 0.6);
+                Beam(Mote % 3 == 0 ? Core.Get() : Sparks.Get(), P, P + FVector(-FMath::Sin(Angle), FMath::Cos(Angle), 0.4) * (3.0 + 6.0 * Charge), 0.006f + 0.006f * Charge);
+            }
+            Ball(CoreOrbs.Get(), Hand.X, Hand.Y, Hand.Z, 3.0 + 5.0 * Charge);
+            Ball(Orbs.Get(), Hand.X, Hand.Y, Hand.Z, 4.0 + 6.0 * Charge);
+            ShockFront(Ring.Get(), FVector(Unit.Position.X, Unit.Position.Y, 2), 75 + 28 * Charge, 0.012f, Time * Unit.Facing);
+            FlashLight->SetActorLocation(Hand);
+            FlashPower = FMath::Max(FlashPower, 9000.0f + 30000.0f * Charge);
+        }
+        if (Unit.Current == Move::Nightfall && Unit.Frame <= AttackData.Startup)
+        {
+            const float Charge = FMath::Clamp(Unit.Frame / static_cast<float>(AttackData.Startup), 0.0f, 1.0f);
+            const FVector Hand = Sword ? Sword->GetComponentLocation() : Rig[1]->GetComponentLocation() + FVector(0,0,150);
+            for (int32 Mote = 0; Mote < 26; ++Mote)
+            {
+                const float Angle = -Time * 5.0f + Mote * (2.0f * PI / 26.0f);
+                const double Radius = 60.0 + 40.0 * FMath::Sin(Mote * 2.1f);
+                const double Rise = FMath::Fmod(Time * 90.0 + Mote * 17.0, 200.0);
+                const FVector P(Unit.Position.X + FMath::Cos(Angle) * Radius, Unit.Position.Y + FMath::Sin(Angle) * Radius * 0.7, 8.0 + Rise);
+                // Fine embers spiralling up around Ravana; kept thin so they read as motes, not pillars.
+                const float Width = (0.005f + 0.007f * Charge) * (Mote % 3 == 0 ? 1.0f : 0.7f);
+                Beam(Mote % 4 == 0 ? Core.Get() : Sparks.Get(), P, P + FVector(0, 0, 9.0 + 16.0 * Charge), Width);
+            }
+            Ball(Orbs.Get(), Hand.X, Hand.Y, Hand.Z, 4.0 + 5.0 * Charge);
+            Ball(CoreOrbs.Get(), Hand.X, Hand.Y, Hand.Z, 3.0 + 4.0 * Charge);
+            ShockFront(Ring.Get(), FVector(Unit.Position.X, Unit.Position.Y, 2), 75 + 28 * Charge, 0.012f, Time * Unit.Facing);
+            FlashLight->SetActorLocation(Hand);
+            FlashPower = FMath::Max(FlashPower, 7000.0f + 26000.0f * Charge);
         }
     }
+
+    // Use the socket component's evaluated edge, not a screen-space parabola.
+    // Distance sampling keeps trail length independent of the render rate.
+    const Fighter& Boss = Battle.Units[1];
+    const Attack& Swing = Data(Boss.Current);
+    if (Battle.State != Phase::Fight || Boss.Current < Move::Chandrahasa || !Sword)
+    {
+        BladeHistory.Reset();
+    }
+    else
+    {
+        for (auto& Sample : BladeHistory) { Sample.Age += Battle.Freeze ? 0.f : Dt; }
+        BladeHistory.RemoveAll([](const BladeSample& V){ return V.Age > .13f; });
+        if (Boss.Frame >= Swing.Startup - 7 && Boss.Frame <= Swing.Startup + Swing.Active + 4)
+        {
+            const FBox Bounds = Sword->GetStaticMesh()->GetBoundingBox();
+            const FTransform Edge = Sword->GetComponentTransform();
+            const FVector Tip = Edge.TransformPosition(FVector(Bounds.Max.X,0,0));
+            const FVector Base = Edge.TransformPosition(FVector(Bounds.Max.X * .36,0,0));
+            if (!BladeHistory.IsEmpty() && FVector::DistSquared(Tip, BladeHistory.Last().Tip) > 180. * 180.) { BladeHistory.Reset(); }
+            if (BladeHistory.IsEmpty() || FVector::DistSquared(Tip, BladeHistory.Last().Tip) > 4.)
+            {
+                BladeHistory.Add({Base, Tip, 0});
+            }
+        }
+        for (int32 I = 1; I < BladeHistory.Num(); ++I)
+        {
+            const auto& A = BladeHistory[I-1];
+            const auto& B = BladeHistory[I];
+            for (int32 K = 0; K < 4; ++K)
+            {
+                const float Alpha = 1.f - K * .17f;
+                const float Thickness = (Boss.Current == Move::Nightfall ? .028f : .015f) * Alpha * (1.f - A.Age / .13f);
+                Beam(Ring.Get(), FMath::Lerp(A.Base,A.Tip,Alpha), FMath::Lerp(B.Base,B.Tip,Alpha), Thickness);
+            }
+        }
+    }
+
+    for (int32 Side = 0; Side < 2; ++Side)
+    {
+        const float T = Time + Side * 3.57f;
+        const float Power = 2650.f + 350.f * FMath::Sin(T * 11.f) + 320.f * FMath::Sin(T * 17.3f);
+        CastChecked<UPointLightComponent>(LampLights[Side]->GetLightComponent())->SetIntensity(Power);
+        if (Quality == 0) { continue; }
+        for (int32 Ember = 0; Ember < 16; ++Ember)
+        {
+            const double Age = FMath::Fmod(T * (0.56 + .04 * (Ember % 6)) + .618 * Ember, 1.);
+            const double X = (Side ? 354 : -354) + 14 * FMath::Sin(Ember * 5.) + Age * 23 * FMath::Sin(T * 2. + Ember);
+            const FVector P(X, 276 + Ember, 135 + Age * 119);
+            Beam(Sparks.Get(), P, P + FVector(1., 0., 3.), .012f * (1 - Age));
+        }
+    }
+
+    // Ambient embers drifting across the courtyard.
     if (Quality > 0)
     {
-        for (int32 Index = 0; Index < 16 + Quality * 12; ++Index)
+        for (int32 Index = 0; Index < 22 + Quality * 12; ++Index)
         {
-            const double T = GetWorld()->GetTimeSeconds() * (22 + Index % 7) + Index * 67;
-            const double Z = FMath::Fmod(T, 285.0);
-            const double X = (Index * 79 % 1550) - 775 + FMath::Sin(T * 0.028) * 22;
-            Place(Sparks, FVector(X, 285 + Index % 4 * 31, 36 + Z), FVector(0.012, 0.012, 0.019));
+            const double T = Time * (18 + Index % 7) + Index * 67;
+            const double Z = FMath::Fmod(T, 340.0);
+            const double X = (Index * 79 % 1500) - 750 + FMath::Sin(T * 0.028) * 26;
+            Place(Sparks.Get(), FVector(X, -40 + Index % 5 * 110, 20 + Z), FVector(0.014, 0.014, 0.022));
         }
+    }
+
+    // Decay the flash light.
+    if (FlashLight)
+    {
+        FlashPower = FMath::FInterpTo(FlashPower, 0.0f, Dt, 7.0f);
+        CastChecked<UPointLightComponent>(FlashLight->GetLightComponent())->SetIntensity(FlashPower * 0.32f);
     }
 }

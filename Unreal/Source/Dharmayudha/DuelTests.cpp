@@ -37,10 +37,10 @@ void VerifyCombat(Reporter& Report)
     Report.TestEqual("Chandrahasa deals 20 damage", A.HP, 80);
 
     Game.Round();
-    B.Tick(A, 1, {1, 0, false, Move::None});
+    for (int Frame = 0; Frame < 6; ++Frame) { B.Tick(A, 1, {1, 0, false, Move::None}); }
     Report.TestTrue("Walk away blocks mid", B.Receive(A, Move::Cross) == Result::Guard && B.HP == 100);
     B.Reset(1);
-    B.Tick(A, 1, {1, 0, true, Move::None});
+    for (int Frame = 0; Frame < 6; ++Frame) { B.Tick(A, 1, {1, 0, true, Move::None}); }
     Report.TestTrue("Down back blocks sweep", B.Receive(A, Move::Sweep) == Result::Guard);
     Report.TestTrue("Crouch evades high", B.Receive(A, Move::Jab) == Result::Miss);
     B.Reset(1);
@@ -60,9 +60,39 @@ void VerifyCombat(Reporter& Report)
 
     Game.Round();
     Game.State = Phase::Fight;
-    Game.Sidestep();
+    Game.Dodge(0);
     for (int Frame = 0; Frame < 15; ++Frame) { Game.Tick({}); }
-    Report.TestTrue("Sidestep travels between fighting lanes", std::abs(A.Position.Y) > 60);
+    Report.TestTrue("Dodge travels between fighting lanes", std::abs(A.Position.Y) > 60);
+    Report.TestTrue("Dodge ends after its frames", A.Dodge == 0);
+    // Invulnerability window: the opening frames of a dodge void any hit.
+    A.Dodge = 10;
+    Report.TestTrue("Dodge i-frames void the hit", A.Receive(B, Move::Cross) == Result::Miss && A.HP == 100);
+    A.Dodge = 3;
+    Report.TestTrue("Dodge loses i-frames late", A.Receive(B, Move::Cross) == Result::Hit && A.HP < 100);
+    A.Reset(0);
+
+    // Just-guard parry (Unreal-Melee parry window).
+    B.Reset(1);
+    B.Tick(A, 1, {1, 0, false, Move::None});
+    Report.TestTrue("Fresh guard parries the strike", B.Receive(A, Move::Cross) == Result::Parry && A.Stun >= 14 && B.HP == 100 && B.Meter >= 18);
+    A.Reset(0);
+    B.Reset(1);
+    for (int Frame = 0; Frame < 6; ++Frame) { B.Tick(A, 1, {1, 0, false, Move::None}); }
+    Report.TestTrue("Late guard only blocks", B.Receive(A, Move::Cross) == Result::Guard && A.Stun == 0 && B.HP == 100);
+
+    // Startup homing (motion-warp style magnetism), inside the warp window.
+    Game.Round();
+    Game.State = Phase::Fight;
+    A.Position.X = -55;
+    B.Position.X = 90;
+    Game.Tick({0, 0, false, Move::Cross});
+    const double Before = B.Position.X - A.Position.X;
+    for (int Frame = 0; Frame < 5; ++Frame) { Game.Tick({}); }
+    Report.TestTrue("Startup homing closes the gap", B.Position.X - A.Position.X < Before - 9.0);
+    Report.TestTrue("Homing respects its per-attack budget", A.Warped <= Data(Move::Cross).Reach * 0.3 + 0.01);
+
+    A.Reset(0);
+    B.Reset(1);
     A.Meter = 100;
     B.Meter = 100;
     A.Tick(B, 0, {0, 0, false, Move::Special});
@@ -78,6 +108,30 @@ void VerifyCombat(Reporter& Report)
     Report.TestTrue("Pushboxes prevent overlap", B.Position.X - A.Position.X >= 89);
     B.Position.X = 590;
     Report.TestTrue("Heavy attack at edge adds wall stun", B.Receive(A, Move::Chandrahasa) == Result::Wall);
+    Report.TestEqual("Reaction preserves full wall stun", B.StunDuration, B.Stun);
+    Game.Round();
+    Game.State = Phase::Fight;
+    Game.Human = 1;
+    A.Position.X = -65;
+    B.Position.X = 65;
+    Game.Tick({0,0,false,Move::Special});
+    for (int Frame = 0; Frame < 23; ++Frame) { Game.Tick({}); }
+    Report.TestTrue("Heavy contact starts hit stop", Game.Freeze == 6 && B.Spent);
+    const int ContactFrame = B.Frame;
+    for (int Frame = 0; Frame < 6; ++Frame) { Game.Tick({}); }
+    Report.TestEqual("Hit stop holds attack frame", B.Frame, ContactFrame);
+    Game.Tick({0,0,false,Move::Special});
+    for (int Frame = 0; Frame < 5; ++Frame) { Game.Tick({}); }
+    Report.TestTrue("Confirmed sword slash can chain once", B.Followup && B.Frame == 0 && !B.Spent);
+    B.Frame = 28;
+    B.Spent = true;
+    B.Tick(A,1,{0,0,false,Move::Special});
+    Report.TestTrue("Sword follow-up must recover", B.Frame == 29);
+    B.Reset(1);
+    B.Current = Move::Chandrahasa;
+    B.Frame = 28;
+    B.Tick(A,1,{0,0,false,Move::Special});
+    Report.TestTrue("Missed slash cannot cancel", !B.Followup && B.Frame == 29);
 }
 
 template <class Reporter>

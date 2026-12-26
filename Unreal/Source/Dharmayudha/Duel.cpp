@@ -15,21 +15,21 @@ float Chance(std::mt19937& Random) { return std::generate_canonical<float, 24>(R
 const Attack& Data(Move Which)
 {
     static constexpr Attack Moves[] = {
-        {"", "", 0, 0, 0, 0, 0, Height::Mid, 0},
-        {"Jab", "Lead_Jab", 8, 4, 10, 119, 6, Height::High, 20},
-        {"Cross", "Cross_Punch", 11, 4, 14, 134, 10, Height::Mid, 19},
-        {"Hook", "Hook", 14, 5, 13, 126, 13, Height::High, 18},
-        {"Kick", "Mma_Kick", 14, 5, 15, 161, 12, Height::Mid, 18},
-        {"Roundhouse", "Roundhouse_Kick", 18, 6, 19, 182, 16, Height::High, 21},
-        {"Sweep", "Leg_Sweep", 17, 6, 20, 166, 12, Height::Low, 29},
-        {"Launcher", "Surprise_Uppercut", 15, 5, 18, 130, 12, Height::Mid, 30},
-        {"Throw", "Livershot_Knockdown", 11, 3, 25, 115, 19, Height::Grab, 35},
-        {"Agneyastra", "Standing_Draw_Arrow", 28, 1, 16, 0, 14, Height::Mid, 19},
-        {"Varunastra", "Standing_Draw_Arrow", 32, 1, 19, 0, 10, Height::Low, 31},
-        {"Brahmastra", "Standing_Draw_Arrow", 46, 1, 21, 0, 42, Height::Mid, 43},
-        {"Chandrahasa", "Great_Sword_Casting", 23, 6, 24, 245, 20, Height::Mid, 26},
-        {"Quake", "Great_Sword_Casting", 29, 7, 27, 335, 16, Height::Low, 34},
-        {"Nightfall", "Great_Sword_Casting", 42, 9, 29, 500, 44, Height::Mid, 48},
+        {"", "", 0, 0, 0, 0, 0, Height::Mid, 0, 0, 0, 0, 0, 0},
+        {"Jab", "Lead_Jab", 8, 4, 10, 119, 6, Height::High, 20, 78, 152, 52, 36, 38},
+        {"Cross", "Cross_Punch", 11, 4, 14, 134, 10, Height::Mid, 19, 92, 138, 58, 46, 42},
+        {"Hook", "Hook", 14, 5, 13, 126, 13, Height::High, 18, 88, 152, 58, 40, 48},
+        {"Kick", "Mma_Kick", 14, 5, 15, 161, 12, Height::Mid, 18, 104, 118, 62, 52, 44},
+        {"Roundhouse", "Roundhouse_Kick", 18, 6, 19, 182, 16, Height::High, 21, 118, 158, 74, 48, 54},
+        {"Sweep", "Leg_Sweep", 17, 6, 20, 166, 12, Height::Low, 29, 86, 26, 80, 26, 52},
+        {"Launcher", "Surprise_Uppercut", 15, 5, 18, 130, 12, Height::Mid, 30, 82, 130, 54, 62, 44},
+        {"Throw", "Livershot_Knockdown", 11, 3, 25, 115, 19, Height::Grab, 35, 62, 130, 40, 52, 40},
+        {"Agneyastra", "Standing_Draw_Arrow", 28, 1, 16, 0, 14, Height::Mid, 19, 0, 0, 0, 0, 0},
+        {"Varunastra", "Standing_Draw_Arrow", 32, 1, 19, 0, 10, Height::Low, 31, 0, 0, 0, 0, 0},
+        {"Brahmastra", "Standing_Draw_Arrow", 46, 1, 21, 0, 42, Height::Mid, 43, 0, 0, 0, 0, 0},
+        {"Chandrahasa", "Great_Sword_Casting", 23, 6, 24, 245, 20, Height::Mid, 26, 150, 140, 110, 70, 58},
+        {"Quake", "Great_Sword_Casting", 29, 7, 27, 335, 16, Height::Low, 34, 180, 26, 170, 34, 120},
+        {"Nightfall", "Great_Sword_Casting", 42, 9, 29, 500, 44, Height::Mid, 48, 250, 140, 260, 80, 100},
     };
     return Moves[static_cast<std::uint8_t>(Which)];
 }
@@ -77,22 +77,54 @@ void Fighter::Tick(const Fighter& Opponent, int Index, Input Controls)
     {
         Stun = std::max(0, Stun - 1);
         Block = std::max(0, Block - 1);
+        GuardAge = 0;
         if (!Stun) { Down = false; }
+        return;
+    }
+    // Directional dodge (CombatGameplay concept): the fighter slips across the fighting
+    // lanes and is invulnerable for the opening two thirds of the move.
+    if (Dodge > 0)
+    {
+        --Dodge;
+        Position.X += DodgeX;
+        Position.Y = std::clamp(Position.Y + DodgeY, -87.0, 87.0);
+        GuardAge = 0;
         return;
     }
     if (Current != Move::None)
     {
         const Attack& AttackData = Data(Current);
         ++Frame;
-        const bool Cancel = Spent && Frame > AttackData.Startup + AttackData.Active && TTL &&
+        // Motion warping (MotionCombatSystem concept): during startup the attacker
+        // homes toward the opponent, but only within a short window and a capped
+        // per-attack budget so fighters cannot be dragged across the arena.
+        if (Frame < AttackData.Startup && AttackData.Reach > 0)
+        {
+            const double Gap = (Opponent.Position.X - Position.X) * Facing;
+            const double Optimal = AttackData.Reach * 0.78;
+            const double Budget = AttackData.Reach * 0.3;
+            if (Gap > Optimal && Gap < AttackData.Reach * 1.15 && Warped < Budget &&
+                std::abs(Opponent.Position.Y - Position.Y) < 60)
+            {
+                const double Step = std::min(std::min(2.6, Gap - Optimal), Budget - Warped);
+                Position.X += Facing * Step;
+                Warped += Step;
+            }
+        }
+        const bool SwordChain = Current == Move::Chandrahasa && !Followup && Spent &&
+            Frame >= AttackData.Startup + AttackData.Active && TTL && Buffer == Move::Chandrahasa;
+        const bool Cancel = SwordChain || (Spent && Frame > AttackData.Startup + AttackData.Active && TTL &&
             Buffer != Current && (Current == Move::Jab || Current == Move::Cross ||
-                                  Current == Move::Launch || Current == Move::Hook);
+                                  Current == Move::Launch || Current == Move::Hook));
         if (!Cancel && Frame < AttackData.Startup + AttackData.Active + AttackData.Recovery) { return; }
+        Followup = SwordChain;
         Current = Move::None;
     }
     Facing = Opponent.Position.X > Position.X ? 1 : -1;
     Low = Controls.Crouch && Position.Z == 0;
     Guard = Controls.Walk == -Facing && Position.Z == 0;
+    // Just-guard window: the first frames after raising guard can parry.
+    GuardAge = Guard ? std::min(GuardAge + 1, 99) : 0;
     if (TTL)
     {
         TTL = 0;
@@ -107,6 +139,7 @@ void Fighter::Tick(const Fighter& Opponent, int Index, Input Controls)
             Spent = false;
             Guard = false;
             Frame = 0;
+            Warped = 0;
             return;
         }
     }
@@ -122,10 +155,16 @@ bool Fighter::Active() const
     return Frame >= AttackData.Startup && Frame < AttackData.Startup + AttackData.Active;
 }
 
+bool Fighter::Invulnerable() const
+{
+    return Dodge >= 6;
+}
+
 Result Fighter::Receive(Fighter& Source, Move Which)
 {
     const Attack& AttackData = Data(Which);
     const Height Level = AttackData.Level;
+    if (Invulnerable()) { return Result::Miss; }
     if ((Level == Height::High && Low) || ((Level == Height::Low || Level == Height::Grab) && Position.Z > 15))
     {
         return Result::Miss;
@@ -134,6 +173,20 @@ Result Fighter::Receive(Fighter& Source, Move Which)
     const auto Direction = Sign(Position.X - Source.Position.X);
     if ((Guard || Block) && ((Level == Height::Low && Low) || (Level == Height::Mid && !Low) || Level == Height::High))
     {
+        // Parry (Unreal-Melee-Combat-System concept): guarding in the first instants
+        // turns the strike around, stunning the attacker and awarding meter.
+        if (Guard && !Block && GuardAge <= 3)
+        {
+            Block = 9;
+            Position.X += Direction * 6;
+            Meter = std::min(100, Meter + 18);
+            Source.Stun = std::max(Source.Stun, 14);
+            Source.StunDuration = Source.Stun;
+            Source.Followup = false;
+            Source.Current = Move::None;
+            Source.Frame = 0;
+            return Result::Parry;
+        }
         Block = 9;
         Position.X += Direction * 13;
         Meter = std::min(100, Meter + 7);
@@ -146,7 +199,8 @@ Result Fighter::Receive(Fighter& Source, Move Which)
     HP = std::max(0, HP - Damage);
     Meter = std::min(100, Meter + Damage * 2);
     if (!IsUltimate(Which)) { Source.Meter = std::min(100, Source.Meter + Damage); }
-    Stun = AttackData.Stun + (Counter ? 6 : 0);
+    StunDuration = Stun = AttackData.Stun + (Counter ? 6 : 0);
+    Followup = false;
     Current = Move::None;
     Guard = Low = false;
     Block = 0;
@@ -157,6 +211,7 @@ Result Fighter::Receive(Fighter& Source, Move Which)
     if (std::abs(Position.X) >= 590 && Damage >= 12)
     {
         Stun += 12;
+        StunDuration = Stun;
         return Result::Wall;
     }
     return Counter ? Result::Counter : Result::Hit;
@@ -185,15 +240,19 @@ void Match::Round()
     Contacts.clear();
     Timer = 3600;
     Countdown = 95;
-    Freeze = StepFrames = 0;
+    Freeze = 0;
     Winner = NoWinner;
     State = Phase::Intro;
 }
 
-void Match::Sidestep()
+void Match::Dodge(int Index)
 {
-    StepFrames = 15;
-    StepDirection = Units[Human].Position.Y < 0 ? 1 : -1;
+    Fighter& Unit = Units[Index];
+    if (Unit.Stun || Unit.Block || Unit.Dodge || Unit.Current != Move::None) { return; }
+    Unit.Dodge = 15;
+    Unit.DodgeX = -Unit.Facing * 1.2;
+    // Slip across the lanes, away from the current one.
+    Unit.DodgeY = Unit.Position.Y < 0 ? 5.8 : -5.8;
 }
 
 Input Match::Think(int Index)
@@ -206,10 +265,35 @@ Input Match::Think(int Index)
     Controls.Step = std::abs(Depth) > 19 ? static_cast<int>(Sign(Depth)) : 0;
     Controls.Walk = Distance > 106 ? Unit.Facing : 0;
     if (Other.Current != Move::None && Distance < 230 && (Ticks / 18 + Index) % 3 == 0) { Controls.Walk = -Unit.Facing; }
+    // The archer creates firing space before spending meter on a bow special.
+    if (Index == 0 && Unit.Meter >= 60 && Distance < 300 && (Ticks / 30) % 2 == 1 && Chance(Random) < 0.3f)
+    {
+        Controls.Walk = -Unit.Facing;
+    }
+    // React to incoming projectiles with an invulnerable dodge.
+    if (!Unit.Dodge && Unit.Current == Move::None)
+    {
+        for (const Shot& Projectile : Shots)
+        {
+            if (Projectile.Owner != Index &&
+                std::abs(Projectile.Tip.X - Unit.Position.X) < 240 &&
+                (Unit.Position.X - Projectile.Tip.X) * Projectile.Direction > 0 &&
+                Chance(Random) < 0.35f)
+            {
+                Controls.Dodge = true;
+                break;
+            }
+        }
+    }
     if (Ticks % 9 == Index && !Unit.Stun && Unit.Current == Move::None && Chance(Random) < 0.52f)
     {
-        constexpr Move Options[] = {Move::Jab, Move::Cross, Move::Kick, Move::Round, Move::Throw, Move::Special};
-        if (Distance < 140) { Controls.Command = Options[std::uniform_int_distribution<int>(0, static_cast<int>(std::size(Options)) - 1)(Random)]; }
+        // Rama never draws his bow point-blank (long startups get interrupted); Ravana's
+        // sword specials keep melee range in the mix.
+        constexpr Move Options[2][6] = {
+            {Move::Jab, Move::Cross, Move::Kick, Move::Round, Move::Throw, Move::Jump},
+            {Move::Jab, Move::Cross, Move::Kick, Move::Round, Move::Throw, Move::Special}
+        };
+        if (Distance < 140) { Controls.Command = Options[Index][std::uniform_int_distribution<int>(0, 5)(Random)]; }
         else if (Distance < (Index == 0 ? 600 : 230) && Chance(Random) < 0.4f) { Controls.Command = Move::Special; }
     }
     return Controls;
@@ -222,8 +306,8 @@ bool Match::Impact(int Owner, Move Which)
     const Result Outcome = Target.Receive(Source, Which);
     if (Outcome == Result::Miss) { return false; }
     ++Hits;
-    const bool Defended = Outcome == Result::Escape || Outcome == Result::Guard;
-    Freeze = Data(Which).Damage >= 18 && !Defended ? 6 : 3;
+    const bool Defended = Outcome == Result::Escape || Outcome == Result::Guard || Outcome == Result::Parry;
+    Freeze = Outcome == Result::Parry ? 5 : (Data(Which).Damage >= 18 && !Defended ? 6 : 3);
     Contacts.push_back({Target.Position + Point(-Source.Facing * 23, -26, Data(Which).Level == Height::Low ? 39 : 121),
                   Which, Outcome, Owner});
     return true;
@@ -250,11 +334,12 @@ void Match::Tick(Input Controls)
     if (Freeze > 0) { --Freeze; return; }
     ++Ticks;
     if (!Training) { --Timer; }
-    if (StepFrames > 0) { --StepFrames; Controls.Step = StepDirection; }
     for (int Index = 0; Index < 2; ++Index)
     {
-        Units[Index].Tick(Units[1 - Index], Index, Demo || (Index != Human && !Training) ?
-                          Think(Index) : (Index == Human ? Controls : Input{}));
+        Input One = Demo || (Index != Human && !Training) ?
+                    Think(Index) : (Index == Human ? Controls : Input{});
+        if (One.Dodge) { Dodge(Index); }
+        Units[Index].Tick(Units[1 - Index], Index, One);
     }
 
     Fighter& A = Units[0];
@@ -279,9 +364,17 @@ void Match::Tick(Input Controls)
                        Index, Source.Facing, ++ShotsFired, Source.Current});
             continue;
         }
-        const Point Offset = Units[1 - Index].Position - Source.Position;
-        if (std::abs(Offset.Y) < (AttackData.Reach > 300 ? 180 : 59) && Offset.X * Source.Facing >= 0 &&
-            std::abs(Offset.X) <= AttackData.Reach && Offset.Z < 118)
+        const Fighter& Target = Units[1 - Index];
+        // Strike hitbox vs hurtbox (NightSkyEngine collision-box model): the box is
+        // centred HitX forward and HitZ up from the attacker's feet; the hurtbox is a
+        // torso slab from the target's feet to head, shortened while crouching.
+        const double CentreX = Source.Position.X + Source.Facing * AttackData.HitX;
+        const double CentreZ = Source.Position.Z + AttackData.HitZ;
+        const double Feet = Target.Position.Z;
+        const double Head = Feet + (Target.Low ? 92.0 : 178.0);
+        if (std::abs(Target.Position.X - CentreX) <= AttackData.HalfX + 34.0 &&
+            std::abs(Target.Position.Y - Source.Position.Y) <= AttackData.HalfY + 42.0 &&
+            CentreZ + AttackData.HalfZ >= Feet + 24.0 && CentreZ - AttackData.HalfZ <= Head - 24.0)
         {
             Source.Spent = Impact(Index, Source.Current);
         }

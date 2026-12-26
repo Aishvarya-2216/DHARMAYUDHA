@@ -8,12 +8,17 @@
 #include "LankaMode.generated.h"
 
 class ACameraActor;
+class ADirectionalLight;
+class APointLight;
 class USkeletalMeshComponent;
 class UAnimSequence;
 class UInstancedStaticMeshComponent;
+class UStaticMeshComponent;
 class UMaterialInterface;
 class UNiagaraSystem;
 class ULevelSequencePlayer;
+class UFont;
+class UFontFace;
 
 UCLASS()
 class ALankaMode : public AGameModeBase
@@ -25,6 +30,8 @@ public:
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
 
+    bool IsPreparingStage() const { return ReadyFrames < 5; }
+    bool IsPortrait() const { return CaptureAll && CaptureStep >= 4 && CaptureStep <= 8; }
     Duel::Match Battle;
     int32 Cursor = 0, Quality = 1, Seed = 118, Rebinding = INDEX_NONE;
     FString Feedback;
@@ -44,6 +51,7 @@ private:
     void StepSimulation();
     void Impact(const Duel::Contact& Event);
     void UpdateEffects(float DeltaSeconds);
+    void UpdateMatte(float Fov);
     void SaveControls();
     void ApplyFullscreen();
     void CreateUltimateSequence();
@@ -68,14 +76,41 @@ private:
     UPROPERTY()
     TObjectPtr<UInstancedStaticMeshComponent> Sparks;
     UPROPERTY()
+    TObjectPtr<UInstancedStaticMeshComponent> Core;
+    UPROPERTY()
+    TObjectPtr<UInstancedStaticMeshComponent> Ring;
+    UPROPERTY()
+    TObjectPtr<UInstancedStaticMeshComponent> Orbs;
+    UPROPERTY()
+    TObjectPtr<UInstancedStaticMeshComponent> CoreOrbs;
+    UPROPERTY()
+    TObjectPtr<APointLight> FlashLight;
+    UPROPERTY()
+    TObjectPtr<APointLight> LampLights[2];
+    int32 ReadyFrames = 0;
+    float PreparationTime = 0.f;
+    FString BenchmarkReport;
+    UPROPERTY()
+    TObjectPtr<UStaticMeshComponent> Matte;
+    UPROPERTY()
     TObjectPtr<UNiagaraSystem> Dust;
     UPROPERTY()
     TObjectPtr<ULevelSequencePlayer> UltimateSequence;
-    struct Particle { FVector Position, Velocity; float Age, Life, Size; bool Blue; };
+    struct Particle { FVector Position, Velocity; float Age, Life, Size; int32 Kind; };
+    struct Shockwave { FVector Position; float Age, Life, Radius; int32 Kind; };
     TArray<Particle> Particles;
+    TArray<Shockwave> Rings;
+    float FlashPower = 0.0f;
+    float CinemaBlend = 0.0f;
+    float IntroBlend = 1.0f;
     FRandomStream Effects{1776};
     TArray<float> FrameTimes;
     FKey Keyboard[12], Gamepad[12];
+    UPROPERTY()
+    TObjectPtr<UStaticMeshComponent> Sword;
+    struct BladeSample { FVector Base, Tip; float Age; };
+    TArray<BladeSample> BladeHistory;
+    bool PendingDodge = false;
     Duel::Move Pending = Duel::Move::None;
     double Accumulator = 0;
     float Shake = 0;
@@ -83,8 +118,9 @@ private:
     int32 Matches = 0, FrameIndex = 0, SpikeCount = 0;
     float MaxSpikeMs = 0.0f;
     bool InUltimate = false;
-    bool Benchmark = false, Capture = false, CaptureAll = false, CaptureDone = false;
+    bool Benchmark = false, Capture = false, CaptureAll = false;
     int32 CaptureStep = 0, CaptureHold = 0;
+    FString PendingCapture;
     FVector CapturePos, CaptureFocus;
     float CaptureFOV = 52.0f;
     bool UseCaptureCamera = false;
@@ -106,4 +142,15 @@ class ALankaHUD : public AHUD
 public:
     virtual void DrawHUD() override;
     int32 ClickedRow(float X, float Y) const;
+
+private:
+    UPROPERTY()
+    TObjectPtr<UFont> DisplayFont;
+    UPROPERTY()
+    TObjectPtr<UFontFace> DisplayFace;
+    float GhostHP[2] = {100.0f, 100.0f};
+    float AnnounceAge = 0.0f;
+    float LastHudTime = 0.0f;
+    FString LastAnnounce;
+    void EnsureFont();
 };
