@@ -8,6 +8,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DynamicRHI.h"
+#include "DrawDebugHelpers.h"
 #include "RHIStats.h"
 #include "ShaderPipelineCache.h"
 #include "PipelineStateCache.h"
@@ -92,7 +93,7 @@ FString Pose(const Match& Battle, int32 Index, float& Progress, bool& Loop, bool
     }
     if (Unit.Current != Move::None)
     {
-        const Attack& AttackData = Data(Unit.Current);
+        const Attack& AttackData = Unit.Timing();
         // Normalized impact landmarks from the sampled wrist/toe tracks.
         float Strike = AttackData.Reach == 0 ? .94f : .42f;
         const TCHAR* Override = nullptr;
@@ -381,6 +382,50 @@ void ALankaMode::Tick(float DeltaSeconds)
         StepSimulation();
     }
     Present(DeltaSeconds);
+#if ENABLE_DRAW_DEBUG && !UE_BUILD_SHIPPING
+    static const bool TraceContact = FParse::Param(FCommandLine::Get(), TEXT("DharmaContact"));
+    if (TraceContact && Battle.State == Phase::Fight)
+    {
+        auto WorldPoint = [](const Duel::Point& P) { return FVector(P.X, P.Y, P.Z); };
+        auto DrawVolume = [&](const Duel::Box& Volume, FColor Color)
+        {
+            DrawDebugBox(GetWorld(), WorldPoint(Volume.Center), WorldPoint(Volume.Half), Color);
+        };
+        static const FName Sockets[] = {
+            TEXT("mixamorig_LeftHand"), TEXT("mixamorig_RightHand"),
+            TEXT("mixamorig_LeftFoot"), TEXT("mixamorig_RightFoot"),
+            TEXT("mixamorig_LeftToeBase"), TEXT("mixamorig_RightToeBase"), TEXT("Kodanda_Bow_Socket")};
+        for (int32 Index = 0; Index < 2; ++Index)
+        {
+            const Fighter& Unit = Battle.Units[Index];
+            DrawVolume(HurtBox(Unit), Unit.Invulnerable() ? FColor::Blue : FColor::Green);
+            if (Unit.Current != Move::None && Unit.Timing().Reach > 0)
+            {
+                DrawVolume(StrikeBox(Unit), Unit.Active() ? FColor::Red :
+                    Unit.Spent ? FColor::Orange : FColor::Silver);
+            }
+            if (!Rig[Index]) { continue; }
+            for (FName Socket : Sockets)
+            {
+                if (Rig[Index]->DoesSocketExist(Socket))
+                {
+                    DrawDebugPoint(GetWorld(), Rig[Index]->GetSocketLocation(Socket), 6.f, FColor::Cyan, false, .12f);
+                }
+            }
+        }
+        if (Sword && Sword->GetStaticMesh())
+        {
+            const double End = Sword->GetStaticMesh()->GetBoundingBox().Max.X;
+            const FTransform Transform = Sword->GetComponentTransform();
+            DrawDebugLine(GetWorld(), Transform.GetLocation(), Transform.TransformPosition(FVector(End,0,0)),
+                FColor::Yellow, false, .12f, 0, 1.5f);
+        }
+        for (const Shot& Arrow : Battle.Shots)
+        {
+            DrawDebugPoint(GetWorld(), WorldPoint(Arrow.Tip), 9.f, FColor::Yellow, false, .12f);
+        }
+    }
+#endif
     if (APlayerController* Player = GetWorld()->GetFirstPlayerController())
     {
         Player->bShowMouseCursor = Battle.State != Phase::Fight && Battle.State != Phase::Intro && Battle.State != Phase::RoundEnd;
@@ -405,10 +450,23 @@ void ALankaMode::StepSimulation()
         Controls.Crouch = ActionHeld(Crouch);
         Controls.Command = Pending;
         Controls.Dodge = PendingDodge;
-        if (!Battle.Freeze) { Pending = Move::None; PendingDodge = false; }
+        Pending = Move::None;
+        PendingDodge = false;
     }
     Battle.Tick(Controls);
-    for (const Contact& Event : Battle.Contacts) { Impact(Event); }
+    for (const Contact& Event : Battle.Contacts)
+    {
+        Impact(Event);
+#if ENABLE_DRAW_DEBUG && !UE_BUILD_SHIPPING
+        if (FParse::Param(FCommandLine::Get(), TEXT("DharmaContact")))
+        {
+            DrawDebugSphere(GetWorld(), FVector(Event.Position.X, Event.Position.Y, Event.Position.Z),
+                5.f, 12, FColor::White, false, .25f);
+            UE_LOG(LogTemp, Display, TEXT("CONTACT tick=%d owner=%d move=%d frame=%d result=%d"),
+                Battle.Ticks, Event.Owner, int32(Event.Which), Battle.Units[Event.Owner].Frame, int32(Event.Outcome));
+        }
+#endif
+    }
     if (Battle.State == Phase::Intro && Previous != Phase::Intro) { Feedback.Reset(); }
     if (!Benchmark || Previous == Battle.State) { return; }
     if (Capture && Previous == Phase::Fight && Battle.State == Phase::RoundEnd && Matches == 0) { Snap(TEXT("RoundEnd")); }

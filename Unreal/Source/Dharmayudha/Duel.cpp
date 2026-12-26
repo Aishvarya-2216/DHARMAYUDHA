@@ -39,6 +39,44 @@ bool IsUltimate(Move Which)
     return Which == Move::Brahmastra || Which == Move::Nightfall;
 }
 
+const Attack& Fighter::Timing() const
+{
+    // Attack02 has an earlier contact landmark. Leave two ticks of stun
+    // after the earliest second hit (26 - 6 active ticks - 18 startup).
+    static const Attack Second = [] {
+        Attack Value = Data(Move::Chandrahasa);
+        Value.Startup = 18;
+        return Value;
+    }();
+    return Followup && Current == Move::Chandrahasa ? Second : Data(Current);
+}
+
+Box HurtBox(const Fighter& Unit)
+{
+    const double HalfHeight = Unit.Low ? 46.0 : 89.0;
+    return {Unit.Position + Point{0, 0, HalfHeight}, {34, 42, HalfHeight - 24}};
+}
+
+Box StrikeBox(const Fighter& Unit)
+{
+    const Attack& Strike = Unit.Timing();
+    // Limit the forward edge so a torso centre beyond authored reach
+    // cannot register just because both half-extents were added.
+    if (Strike.Reach == 0) { return {Unit.Position, {}}; }
+    const double Near = Strike.HitX - Strike.HalfX;
+    const double Far = Unit.Current == Move::Chandrahasa ? Strike.Reach - 34.0 : Strike.HitX + Strike.HalfX;
+    return {Unit.Position + Point{Unit.Facing * (Near + Far) * .5, 0, Strike.HitZ},
+            {(Far - Near) * .5, Strike.HalfY, Strike.HalfZ}};
+}
+
+bool Box::Overlaps(const Box& Other) const
+{
+    const Point Delta = Center - Other.Center;
+    return std::abs(Delta.X) <= Half.X + Other.Half.X &&
+           std::abs(Delta.Y) <= Half.Y + Other.Half.Y &&
+           std::abs(Delta.Z) <= Half.Z + Other.Half.Z;
+}
+
 void Fighter::Reset(int Index)
 {
     const int PreviousWins = Wins;
@@ -51,8 +89,14 @@ void Fighter::Reset(int Index)
 void Fighter::Tick(const Fighter& Opponent, int Index, Input Controls)
 {
     const Move Command = Controls.Command;
-    if (Command != Move::None)
+    if (Controls.Dodge)
     {
+        DodgeTTL = 9;
+        TTL = 0;
+    }
+    else if (Command != Move::None)
+    {
+        DodgeTTL = 0;
         Buffer = Command;
         TTL = 9;
         if (Command == Move::Throw) { Escape = 12; }
@@ -68,6 +112,7 @@ void Fighter::Tick(const Fighter& Opponent, int Index, Input Controls)
             Buffer = Specials[Index][Meter >= 100 ? 2 : static_cast<int>(Controls.Crouch)];
         }
     }
+    DodgeTTL = std::max(0, DodgeTTL - 1);
     Escape = std::max(0, Escape - 1);
     TTL = std::max(0, TTL - 1);
     Position.Z = std::max(0.0, Position.Z + Vertical);
@@ -83,6 +128,7 @@ void Fighter::Tick(const Fighter& Opponent, int Index, Input Controls)
     }
     // Directional dodge (CombatGameplay concept): the fighter slips across the fighting
     // lanes and is invulnerable for the opening two thirds of the move.
+    if (DodgeTTL && Current == Move::None && !Dodge) { BeginDodge(); }
     if (Dodge > 0)
     {
         --Dodge;
@@ -93,7 +139,7 @@ void Fighter::Tick(const Fighter& Opponent, int Index, Input Controls)
     }
     if (Current != Move::None)
     {
-        const Attack& AttackData = Data(Current);
+        const Attack& AttackData = Timing();
         ++Frame;
         // Motion warping (MotionCombatSystem concept): during startup the attacker
         // homes toward the opponent, but only within a short window and a capped
@@ -111,8 +157,9 @@ void Fighter::Tick(const Fighter& Opponent, int Index, Input Controls)
                 Warped += Step;
             }
         }
-        const bool SwordChain = Current == Move::Chandrahasa && !Followup && Spent &&
-            Frame >= AttackData.Startup + AttackData.Active && TTL && Buffer == Move::Chandrahasa;
+        const int RecoveryFrame = Frame - AttackData.Startup - AttackData.Active;
+        const bool SwordChain = Current == Move::Chandrahasa && !Followup && Spent && Confirmed &&
+            RecoveryFrame >= 0 && RecoveryFrame < 5 && TTL && Buffer == Move::Chandrahasa;
         const bool Cancel = SwordChain || (Spent && Frame > AttackData.Startup + AttackData.Active && TTL &&
             Buffer != Current && (Current == Move::Jab || Current == Move::Cross ||
                                   Current == Move::Launch || Current == Move::Hook));
@@ -121,6 +168,7 @@ void Fighter::Tick(const Fighter& Opponent, int Index, Input Controls)
         Current = Move::None;
     }
     Facing = Opponent.Position.X > Position.X ? 1 : -1;
+    if (DodgeTTL) { BeginDodge(); return; }
     Low = Controls.Crouch && Position.Z == 0;
     Guard = Controls.Walk == -Facing && Position.Z == 0;
     // Just-guard window: the first frames after raising guard can parry.
@@ -136,7 +184,7 @@ void Fighter::Tick(const Fighter& Opponent, int Index, Input Controls)
         {
             Current = Buffer;
             if (IsUltimate(Current)) { Meter = 0; }
-            Spent = false;
+            Confirmed = Spent = false;
             Guard = false;
             Frame = 0;
             Warped = 0;
@@ -151,7 +199,7 @@ void Fighter::Tick(const Fighter& Opponent, int Index, Input Controls)
 bool Fighter::Active() const
 {
     if (Current == Move::None || Spent || Stun) { return false; }
-    const Attack& AttackData = Data(Current);
+    const Attack& AttackData = Timing();
     return Frame >= AttackData.Startup && Frame < AttackData.Startup + AttackData.Active;
 }
 
@@ -192,7 +240,7 @@ Result Fighter::Receive(Fighter& Source, Move Which)
         Meter = std::min(100, Meter + 7);
         return Result::Guard;
     }
-    const bool Counter = Current != Move::None && Frame < Data(Current).Startup;
+    const bool Counter = Current != Move::None && Frame < Timing().Startup;
     Source.Chain = Stun || Position.Z > 0 ? Source.Chain + 1 : 1;
     const int Damage = std::max(1, RoundDamage(AttackData.Damage * (Counter ? 1.25 : 1.0) *
         std::max(0.5, 1.0 - 0.09 * (Source.Chain - 1))));
@@ -241,18 +289,24 @@ void Match::Round()
     Timer = 3600;
     Countdown = 95;
     Freeze = 0;
+    FrozenInput = {};
     Winner = NoWinner;
     State = Phase::Intro;
 }
 
 void Match::Dodge(int Index)
 {
-    Fighter& Unit = Units[Index];
-    if (Unit.Stun || Unit.Block || Unit.Dodge || Unit.Current != Move::None) { return; }
-    Unit.Dodge = 15;
-    Unit.DodgeX = -Unit.Facing * 1.2;
-    // Slip across the lanes, away from the current one.
-    Unit.DodgeY = Unit.Position.Y < 0 ? 5.8 : -5.8;
+    Units[Index].BeginDodge();
+}
+
+void Fighter::BeginDodge()
+{
+    if (Stun || Block || Dodge || Current != Move::None) { return; }
+    DodgeTTL = TTL = GuardAge = 0;
+    Guard = Low = false;
+    Dodge = 15;
+    DodgeX = -Facing * 1.2;
+    DodgeY = Position.Y < 0 ? 5.8 : -5.8;
 }
 
 Input Match::Think(int Index)
@@ -303,13 +357,23 @@ bool Match::Impact(int Owner, Move Which)
 {
     Fighter& Source = Units[Owner];
     Fighter& Target = Units[1 - Owner];
+    const Box Body = HurtBox(Target);
+    const double Side = Target.Position.X >= Source.Position.X ? 1.0 : -1.0;
+    const Point At{Body.Center.X - Side * Body.Half.X,
+                   std::clamp(Source.Position.Y, Body.Center.Y - Body.Half.Y, Body.Center.Y + Body.Half.Y),
+                   std::clamp(Data(Which).Reach ? Source.Position.Z + Data(Which).HitZ :
+                              (Data(Which).Level == Height::Low ? 42.0 : 147.0),
+                              Body.Center.Z - Body.Half.Z, Body.Center.Z + Body.Half.Z)};
     const Result Outcome = Target.Receive(Source, Which);
     if (Outcome == Result::Miss) { return false; }
     ++Hits;
     const bool Defended = Outcome == Result::Escape || Outcome == Result::Guard || Outcome == Result::Parry;
-    Freeze = Outcome == Result::Parry ? 5 : (Data(Which).Damage >= 18 && !Defended ? 6 : 3);
-    Contacts.push_back({Target.Position + Point(-Source.Facing * 23, -26, Data(Which).Level == Height::Low ? 39 : 121),
-                  Which, Outcome, Owner});
+    const int Damage = Data(Which).Damage;
+    const int Pause = Outcome == Result::Parry ? 5 : Defended ? 3 :
+        IsUltimate(Which) ? 9 : Damage >= 18 || Which == Move::Quake ? 6 :
+        Damage >= 15 ? 5 : Damage >= 10 ? 4 : 3;
+    Freeze = std::max(Freeze, Pause);
+    Contacts.push_back({At, Which, Outcome, Owner});
     return true;
 }
 
@@ -331,14 +395,21 @@ void Match::Tick(Input Controls)
         return;
     }
     if (State != Phase::Fight) { return; }
-    if (Freeze > 0) { --Freeze; return; }
+    if (Freeze > 0)
+    {
+        if (!Demo && (Controls.Dodge || Controls.Command != Move::None)) { FrozenInput = Controls; }
+        --Freeze;
+        return;
+    }
+    if (!Controls.Dodge && Controls.Command == Move::None &&
+        (FrozenInput.Dodge || FrozenInput.Command != Move::None)) { Controls = FrozenInput; }
+    FrozenInput = {};
     ++Ticks;
     if (!Training) { --Timer; }
     for (int Index = 0; Index < 2; ++Index)
     {
         Input One = Demo || (Index != Human && !Training) ?
                     Think(Index) : (Index == Human ? Controls : Input{});
-        if (One.Dodge) { Dodge(Index); }
         Units[Index].Tick(Units[1 - Index], Index, One);
     }
 
@@ -365,18 +436,14 @@ void Match::Tick(Input Controls)
             continue;
         }
         const Fighter& Target = Units[1 - Index];
-        // Strike hitbox vs hurtbox (NightSkyEngine collision-box model): the box is
-        // centred HitX forward and HitZ up from the attacker's feet; the hurtbox is a
-        // torso slab from the target's feet to head, shortened while crouching.
-        const double CentreX = Source.Position.X + Source.Facing * AttackData.HitX;
-        const double CentreZ = Source.Position.Z + AttackData.HitZ;
-        const double Feet = Target.Position.Z;
-        const double Head = Feet + (Target.Low ? 92.0 : 178.0);
-        if (std::abs(Target.Position.X - CentreX) <= AttackData.HalfX + 34.0 &&
-            std::abs(Target.Position.Y - Source.Position.Y) <= AttackData.HalfY + 42.0 &&
-            CentreZ + AttackData.HalfZ >= Feet + 24.0 && CentreZ - AttackData.HalfZ <= Head - 24.0)
+        if (StrikeBox(Source).Overlaps(HurtBox(Target)))
         {
             Source.Spent = Impact(Index, Source.Current);
+            if (Source.Spent)
+            {
+                const Result Outcome = Contacts.back().Outcome;
+                Source.Confirmed = Outcome == Result::Hit || Outcome == Result::Counter || Outcome == Result::Wall;
+            }
         }
     }
     for (std::size_t Index = 0; Index < Shots.size();)

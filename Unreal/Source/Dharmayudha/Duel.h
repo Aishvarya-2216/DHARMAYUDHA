@@ -58,14 +58,25 @@ struct Fighter
           StunDuration = 0, Chain = 0, TTL = 0, Escape = 0, Walk = 0, GuardAge = 0, Dodge = 0;
     float Vertical = 0;
     double DodgeX = 0, DodgeY = 0, Warped = 0;
-    bool Followup = false, Guard = false, Low = false, Spent = false, Down = false;
+    int DodgeTTL = 0;
+    bool Confirmed = false, Followup = false, Guard = false, Low = false, Spent = false, Down = false;
 
     void Reset(int Index);
     void Tick(const Fighter& Opponent, int Index, Input Controls);
+    const Attack& Timing() const;
+    void BeginDodge();
     bool Active() const;
     bool Invulnerable() const;
     Result Receive(Fighter& Source, Move Which);
 };
+
+struct Box
+{
+    Point Center, Half;
+    bool Overlaps(const Box& Other) const;
+};
+Box HurtBox(const Fighter& Unit);
+Box StrikeBox(const Fighter& Unit);
 
 struct Shot
 {
@@ -90,6 +101,7 @@ struct Match
     Phase State = Phase::Menu;
     int Human = 0, Timer = 3600, Countdown = 0, Winner = NoWinner, Freeze = 0,
           Ticks = 0, Hits = 0, ShotsFired = 0;
+    Input FrozenInput{};
     bool Training = false, Demo = false;
     std::mt19937 Random{118};
 

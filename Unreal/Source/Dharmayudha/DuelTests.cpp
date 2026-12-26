@@ -132,6 +132,90 @@ void VerifyCombat(Reporter& Report)
     B.Frame = 28;
     B.Tick(A,1,{0,0,false,Move::Special});
     Report.TestTrue("Missed slash cannot cancel", !B.Followup && B.Frame == 29);
+    for (int Side : {-1, 1})
+    {
+        for (int Gap : {100, 185, 280, 285, 300})
+        {
+            Game.Round();
+            Game.State = Phase::Fight;
+            Game.Human = 1;
+            B.Position.X = 0;
+            A.Position.X = Side * Gap;
+            const Input Slash{0,0,false,Move::Special};
+            Game.Tick(Slash);
+            for (int Tick = 1; Tick < 23; ++Tick) { Game.Tick({}); }
+            Report.TestTrue("No early sword contact", A.HP == 100 && !B.Spent);
+            Game.Tick({});
+            if (Gap >= 285)
+            {
+                for (int Tick = 0; Tick < 10; ++Tick) { Game.Tick(Slash); }
+                Report.TestTrue("Whiff keeps recovery on repeated L", A.HP == 100 && B.Frame == 33 && !B.Followup);
+                continue;
+            }
+            Report.TestTrue("Impact on near side before knockback", Game.Contacts.size() == 1 &&
+                Game.Contacts.front().Position.X == Side * (Gap - 34) && A.Position.X == Side * (Gap + 52));
+            for (int Tick = 0; Tick < 6; ++Tick) { Game.Tick(Tick == 0 ? Slash : Input{}); }
+            for (int Tick = 0; Tick < 6; ++Tick) { Game.Tick({}); }
+            Report.TestTrue("Hit-stop input chains at first recovery frame", B.Followup && B.Frame == 0);
+            for (int Tick = 0; Tick < 18; ++Tick) { Game.Tick({}); }
+            Report.TestTrue("Second slash connects through pushback before stun ends", B.Chain == 2 && A.HP == 62 && B.Spent);
+        }
+        Game.Round();
+        Game.State = Phase::Fight;
+        Game.Human = 0;
+        B.Position.X = 0;
+        B.Facing = Side;
+        B.Current = Move::Chandrahasa;
+        B.Frame = 22;
+        A.Position.X = Side * 150;
+        A.GuardAge = 5;
+        Game.Tick({Side});
+        Report.TestTrue("Guard consumes slash once", A.Block == 9 && B.Spent && A.HP == 100);
+        Game.Human = 1;
+        for (int Tick = 0; Tick < 13; ++Tick) { Game.Tick({0,0,false,Move::Special}); }
+        Report.TestTrue("Guard cannot confirm repeated L", B.Frame == 33 && !B.Followup && A.HP == 100);
+
+        Game.Round();
+        Game.State = Phase::Fight;
+        B.Position.X = 0;
+        B.Facing = Side;
+        B.Current = Move::Chandrahasa;
+        B.Frame = 22;
+        A.Position.X = -Side * 95;
+        Game.Tick({});
+        Report.TestTrue("Crossover avoids back-facing slash", A.HP == 100 && !B.Spent);
+    }
+    Game.Round();
+    Game.State = Phase::Fight;
+    A.Current = Move::Jab;
+    A.Frame = 18;
+    Game.Human = 0;
+    Game.Tick({0,0,false,Move::None,true});
+    Report.TestTrue("Dodge cannot cancel recovery", A.Dodge == 0 && A.Frame == 19);
+    for (int Tick = 0; Tick < 3; ++Tick) { Game.Tick({}); }
+    Report.TestTrue("Buffered dodge starts after recovery", A.Invulnerable() && A.Current == Move::None);
+
+    Game.Round();
+    Game.State = Phase::Fight;
+    A.Current = Move::Cross;
+    A.Frame = 15;
+    Game.Tick({0,0,false,Move::None,true});
+    for (int Tick = 0; Tick < 15; ++Tick) { Game.Tick({}); }
+    Report.TestTrue("Expired dodge cannot fire after long recovery", !A.Dodge && !A.DodgeTTL);
+    Game.Round();
+    B.Current = Move::Chandrahasa;
+    B.Spent = B.Confirmed = true;
+    B.Frame = 33;
+    B.Tick(A,1,{0,0,false,Move::Special});
+    Report.TestTrue("Late follow-up input cannot interrupt recovery", !B.Followup && B.Frame == 34);
+    for (Move Strike : {Move::Jab, Move::Kick, Move::Round, Move::Quake, Move::Nightfall})
+    {
+        Game.Round();
+        Game.Impact(0, Strike);
+        const int Expected = Strike == Move::Jab ? 3 : Strike == Move::Kick ? 4 :
+            Strike == Move::Round ? 5 : Strike == Move::Quake ? 6 : 9;
+        Report.TestEqual("Hit-stop scales with strike strength", Game.Freeze, Expected);
+    }
 }
 
 template <class Reporter>

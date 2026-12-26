@@ -489,7 +489,7 @@ void ALankaMode::UpdateEffects(float DeltaSeconds)
     // Use the socket component's evaluated edge, not a screen-space parabola.
     // Distance sampling keeps trail length independent of the render rate.
     const Fighter& Boss = Battle.Units[1];
-    const Attack& Swing = Data(Boss.Current);
+    const Attack& Swing = Boss.Timing();
     if (Battle.State != Phase::Fight || Boss.Current < Move::Chandrahasa || !Sword)
     {
         BladeHistory.Reset();
