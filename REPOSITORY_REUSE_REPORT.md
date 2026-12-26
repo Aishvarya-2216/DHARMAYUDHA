@@ -66,3 +66,17 @@
 - Both plugin source and .uplugin committed; build artifacts excluded via .gitignore.
 - The single authoritative combat state machine is `Duel::Match::Tick`; no duplicate input handlers or combat state machines were added.
 - Packaging: Shipping build succeeds (0 errors, 412 warnings). Ravana_Nine_Additional_Heads.uasset (360KB) and SM_GreatSword_00.uasset (6.9KB) verified in IoStore container.
+## Phase 4 public source audit
+
+This section supersedes earlier runtime claims for the public checkout at e5c4c49. The six Windows sibling checkouts, local plugins and licensed exports were unavailable. Inspected Dharmayudha.uproject, Duel, tests, Lanka presentation and the preparation, export, Blender and import scripts. No third-party assets, code or plugins were added in this pass.
+
+| Source | Evidence and limits |
+|---|---|
+| NightSkyEngine | Duel owns its fixed-step boxes, input and hit-stop. The standalone tests run without NightSky. No live NightSky collision or rollback integration established. |
+| MotionCombatSystem | LankaMode calls RegisterTarget. Startup positioning and timing remain local Duel logic. Runtime plugin behavior needs the Windows build. |
+| Unreal Melee Combat System | Export and Blender paths target Protector defense, dodge and hit clips, GreatSword idle, attacks 01–03 and hit, and a trimmed Zweihander cleave. Attack05 is skipped. Royal animation selection and the right-hand GreatSword attachment are present in source. Royal secondary heads come from the fighter GLB. No fresh retarget or licensed animation verification occurred here. |
+| GASPALS | No runtime pose search integration established. Keep licensed content local pending compatibility and rights checks. |
+| CombatGameplay | No reuse beyond general combat techniques. No redistribution permission established. |
+| KatanaCombat Demo | No code or asset reuse. Redistribution rights remain unresolved. |
+
+Only the standalone Duel simulation and Blender geometry check ran in Cloud. The historical Shipping results above do not establish performance or plugin activity for the new branch.

@@ -2,6 +2,34 @@
 
 Continue on the existing Windows workstation at C:/Users/aish1/dypc/DHARMAYUDHA/Unreal. Start by checking Git status and reading this handoff. Preserve the current working tree on phase-2-aaa-presentation and the original assets. Do not reset, clean, or check out the public checkpoint over the local project. The public phase-3-fighter-checkpoint branch is a source and court art snapshot based on origin/main. It requires local dependencies. Keep raw Marketplace content, licensed animation data, MetaHumans, derived Royal fighter assets and third-party plugins local. Use the installed MotionCombatSystem and NightSkyEngine versions under Unreal/Plugins including the local MCS_DebugViewportDrawer.cpp compatibility fix. Do not purchase anything or publish third-party assets.
 
+## Phase 4 source checkpoint on phase-4-contact
+
+Cloud work started from e5c4c49 on main, which has the same tree as 8addeb6. The Windows working copy, a6e2dde, was inaccessible and untouched. Preserve local changes and licensed dependencies. Apply the source patch on a separate branch after checking for conflicts with the Windows tree. No derived meshes or third-party data are included.
+
+### Verified in Linux
+
+- Compiled Duel.cpp and DuelTests.cpp with GCC C++20, warnings as errors, AddressSanitizer and UndefinedBehaviorSanitizer. All 85 checks passed, including the original 35. Seed results were unchanged from this Linux baseline. Seed 118 finished 2–0 in 1313 ticks, 119 finished 2–1 in 1820 and 120 finished 0–2 in 988. Ticks exclude hit-stop and do not measure render speed.
+- A guard spends one contact but cannot unlock Attack02. Repeat L after damage can chain during the first five recovery ticks. Attack02 starts in 18 ticks and preserves meter if Attack01 filled it. A buffered repeat on first contact connected through pushback at 100, 185 and 280 cm initial spacing in both directions. At 285 and 300 cm the first swing missed. Reach is 245 cm after startup homing. A late follow-up can leave a defensive gap. No promise of a true combo for every input time.
+- Hit-stop now retains command edges in Match. Dodge has a short recovery buffer. Impact markers use pre-push torso bounds and sampled projectile height. Melee is still box-based. The revised sword reach and timing require comparison with rendered blade motion.
+- Ran prepare_fighters.py on both public GLBs and ran Blender 4.3.2 with the geometry check below. Rama had 28,783 vertices and Ravana 34,992. Checks cover finite positions and normals, weights, indices, and disjoint secondary head bounding boxes in bind pose. Rama has new weighted waist layers, hem, beading and trim. Ravana retains nine textured secondary heads above the main face, supported by collars and fluted armour. No independent facial motion was added.
+- Python syntax passed for import_duel_fighters.py. Unreal material compilation is pending. Verify the packed roughness and metallic texture resolves, samples linearly and retains skin and ornament contrast.
+
+From Unreal after prepare_fighters.py, run the following without writing Royal outputs.
+
+~~~powershell
+& "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --python-exit-code 2 -t 4 -P Scripts/Blender/duel_fighters.py -- --check-geometry
+~~~
+
+### Required Windows validation
+
+First inspect the original footage and board listed below. Only older Phase05 images were present in Cloud. Back up Royal, then follow the existing export, full Blender and import steps below. Keep the corrected retargeter. Verify the new wrap through kicks, rigid gorget during neck turns, primary face visibility, shoulder clearance, blade grip, grounded soles and material response. Avoid adjustments to hair, IK, crown spacing or camera based only on mesh counts.
+
+Use a Development build with -DharmaContact. Green or blue shows the hurtbox or invulnerability, red shows active strikes, orange spent, silver inactive, cyan limb and bow samples, yellow weapon paths and white impact markers. Compare CONTACT log ticks against slow motion. Socket markers sample render updates and may lag animation evaluation. The overlay is excluded from Shipping.
+
+Run the Shipping build and cook instructions below. Review-Fighters.ps1 now compares staged and built executable hashes, stores timestamped runs under each mode directory and requests 45 seconds by default in Video. Verify duration and scene coverage independently. Measure without recording. DuelBenchmark.txt includes fight-only median, p95, p99, frames above 16.67 and 33.33 ms and reciprocal mean time of the slowest rounded-up 1%. Adapter CSV samples include all adapter users. RHI texture counters are partial. Use Insights separately for CPU, GPU, animation, draws, streaming, particles and shader stalls.
+
+No UE build, render, footage, reference comparison, Windows script execution or RTX measurement was possible in Cloud. The introductions, cinematic ultimates, Niagara, further animation integration, hair, facial and anatomical development remain open. No new Shipping executable exists for this checkpoint.
+
 ## Review before editing
 
 Run Build/Champions/Windows/Dharmayudha.exe. Review Build/FighterEvidence/Video-Q2/Lanka.mp4 (15 seconds of silent automated Shipping combat, 1080p60 recording), the 18 Screens-Q2 captures and FirstFit/WideLanka.png. Compare against Downloads/Rama vs Ravana_ Clash in Lanka.png and the other supplied references after every major upgrade. Preserve Lanka, its lighting, flames, HUD and Ravana armour. The latest cook succeeded and 35 standalone checks passed. Capture cadence is not a frame-time measurement. Do not reuse earlier court-only performance results. This is a playable intermediate pass, well short of the reference.
