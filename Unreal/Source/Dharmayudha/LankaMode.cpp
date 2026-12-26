@@ -1027,13 +1027,24 @@ void ALankaMode::FinishBenchmark()
     if (FrameTimes.Num())
     {
         FrameTimes.Sort();
-        double Sum = 0; int32 Slow = 0;
-        for (float Time : FrameTimes) { Sum += Time; if (Time > 1000.f/60.f) { ++Slow; } }
-        BenchmarkReport += FString::Printf(TEXT("frames=%d mean_fps=%.2f p95_ms=%.2f p99_ms=%.2f max_ms=%.2f over_16_67_ms=%d\n"),
-            FrameTimes.Num(), FrameTimes.Num() * 1000.0 / Sum,
-            FrameTimes[FMath::FloorToInt((FrameTimes.Num()-1)*0.95)],
-            FrameTimes[FMath::FloorToInt((FrameTimes.Num()-1)*0.99)], FrameTimes.Last(),
-            Slow);
+        const int32 Count = FrameTimes.Num();
+        const int32 Tail = (Count + 99) / 100;
+        double Sum = 0, TailSum = 0;
+        int32 Slow = 0, VerySlow = 0;
+        for (int32 I = 0; I < Count; ++I)
+        {
+            const float Time = FrameTimes[I];
+            Sum += Time;
+            Slow += Time > 16.67f;
+            VerySlow += Time > 33.33f;
+            if (I >= Count - Tail) { TailSum += Time; }
+        }
+        const double Median = (FrameTimes[(Count-1)/2] + FrameTimes[Count/2]) * .5;
+        BenchmarkReport += FString::Printf(TEXT("frames=%d mean_fps=%.2f p95_ms=%.2f p99_ms=%.2f max_ms=%.2f over_16_67_ms=%d median_ms=%.2f over_33_33_ms=%d low_1pct_fps=%.2f peak_rhi_texture_MiB=%.1f\n"),
+            Count, Count * 1000.0 / Sum,
+            FrameTimes[FMath::FloorToInt((Count-1)*0.95)],
+            FrameTimes[FMath::FloorToInt((Count-1)*0.99)], FrameTimes.Last(),
+            Slow, Median, VerySlow, Tail * 1000.0 / TailSum, PeakVRAM / 1048576.0);
         FFileHelper::SaveStringToFile(BenchmarkReport, *FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("DuelBenchmark.txt")));
         UE_LOG(LogTemp, Display, TEXT("DHARMA PERF frames=%d mean_fps=%.2f mean_ms=%.2f p1_ms=%.2f p95_ms=%.2f p99_ms=%.2f max_ms=%.2f peak_working_set_MiB=%.1f peak_rhi_texture_MiB=%.1f"),
            FrameTimes.Num(), FrameTimes.Num() * 1000.0 / Sum, Sum / FrameTimes.Num(),

@@ -1,7 +1,12 @@
-﻿param([ValidateSet("Screens","Measure","Video")] [string] $Mode="Screens",[ValidateRange(0,3)][int] $Quality=2)
+﻿param([ValidateSet("Screens","Measure","Video")] [string] $Mode="Screens",[ValidateRange(0,3)][int] $Quality=2,
+      [ValidateRange(15,60)][int] $Seconds=45)
 $ErrorActionPreference="Stop"
 $exe=Resolve-Path "$PSScriptRoot/../Build/Champions/Windows/Dharmayudha/Binaries/Win64/Dharmayudha-Win64-Shipping.exe"
-$results=Join-Path $PSScriptRoot "../Build/FighterEvidence/$Mode-Q$Quality"
+$built=Resolve-Path "$PSScriptRoot/../Binaries/Win64/Dharmayudha-Win64-Shipping.exe"
+if((Get-FileHash $exe).Hash -ne (Get-FileHash $built).Hash){throw "Staged executable differs from latest Shipping build"}
+$run=Get-Date -Format "yyyyMMdd-HHmmss-fff"
+$results=Join-Path $PSScriptRoot "../Build/FighterEvidence/$Mode-Q$Quality/$run"
+Write-Host "Evidence directory $results"
 New-Item -ItemType Directory -Force -Path $results | Out-Null
 $saved=Join-Path $env:LOCALAPPDATA "Dharmayudha/Saved"
 $flags="-windowed -ForceRes -ResX=1920 -ResY=1080 -unattended -d3d12 -DharmaQuality=$Quality"
@@ -18,7 +23,7 @@ if($Mode -eq "Video"){
     } until ($p.MainWindowHandle -ne 0 -and $p.MainWindowTitle -match 'Dharmayudha')
     Start-Sleep -Seconds 3
     $hwnd=$p.MainWindowHandle.ToInt64()
-    & $ff -nostdin -y -loglevel error -filter_complex "gfxcapture=hwnd=${hwnd}:capture_cursor=0:max_framerate=60,hwdownload,format=bgra,fps=60,scale=1920:1080:flags=lanczos,format=yuv420p" -t 15 -c:v h264_nvenc -preset p3 -cq 18 -movflags +faststart "$results/Lanka.mp4"
+    & $ff -nostdin -y -loglevel error -filter_complex "gfxcapture=hwnd=${hwnd}:capture_cursor=0:max_framerate=60,hwdownload,format=bgra,fps=60,scale=1920:1080:flags=lanczos,format=yuv420p" -t $Seconds -c:v h264_nvenc -preset p3 -cq 18 -movflags +faststart "$results/Lanka.mp4"
     if($LASTEXITCODE){throw "Window recording failed"}
     [void]$p.CloseMainWindow()
     if(!$p.WaitForExit(60000)){throw "Timed out waiting for capture window to close"}
@@ -26,8 +31,13 @@ if($Mode -eq "Video"){
 }
 if($Mode -eq "Measure"){
     $samples=while(!$p.HasExited -and (Get-Date) -lt $start.AddMinutes(5)){
-        $m=& nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits
-        [pscustomobject]@{Elapsed=((Get-Date)-$start).TotalSeconds; AdapterMiB=[int]$m}
+        $m=& nvidia-smi --query-gpu=index,memory.used,utilization.gpu --format=csv,noheader,nounits
+        if($LASTEXITCODE){throw "NVIDIA adapter sampling failed"}
+        foreach($line in $m){
+            $gpu,$memory,$utilization=$line -split ',\s*'
+
+            [pscustomobject]@{Elapsed=((Get-Date)-$start).TotalSeconds; GPU=$gpu; AdapterMiB=[int]$memory; UtilizationPct=$utilization}
+        }
         Start-Sleep -Milliseconds 800
     }
     $samples|Export-Csv "$results/adapter.csv" -NoTypeInformation
