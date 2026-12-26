@@ -78,10 +78,10 @@ struct FDuelAnimationProxy final : FAnimInstanceProxy
             for (int32 Index = 0; Index < Mesh->GetNumBones(); ++Index)
             {
                 const FString Name = Mesh->GetBoneName(Index).ToString();
-                if (Name.EndsWith(TEXT("LeftFoot"))) { Foot[0] = Index; }
-                if (Name.EndsWith(TEXT("RightFoot"))) { Foot[1] = Index; }
-                if (Name.EndsWith(TEXT("LeftToeBase"))) { Toe[0] = Index; }
-                if (Name.EndsWith(TEXT("RightToeBase"))) { Toe[1] = Index; }
+                if (Name == TEXT("foot_l") || Name.EndsWith(TEXT("LeftFoot"))) { Foot[0] = Index; }
+                if (Name == TEXT("foot_r") || Name.EndsWith(TEXT("RightFoot"))) { Foot[1] = Index; }
+                if (Name == TEXT("ball_l") || Name.EndsWith(TEXT("LeftToeBase"))) { Toe[0] = Index; }
+                if (Name == TEXT("ball_r") || Name.EndsWith(TEXT("RightToeBase"))) { Toe[1] = Index; }
             }
             BonesFound = true;
         }

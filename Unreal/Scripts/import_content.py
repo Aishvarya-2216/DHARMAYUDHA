@@ -22,17 +22,20 @@ def import_asset(source, path, name=None):
     return task.get_objects()
 
 
-def material(name, color, roughness, metallic=0, emissive=None, floor=False):
+def material(name, color, roughness, metallic=0, emissive=None, floor=False, tint=None, tiling=(44.0, 32.0)):
     path = "/Game/Lanka/Materials"
     obj = library.load_asset(f"{path}/{name}") if library.does_asset_exist(f"{path}/{name}") else None
     if not obj:
         obj = assets.create_asset(name, path, ue.Material, ue.MaterialFactoryNew())
     edit = ue.MaterialEditingLibrary
     edit.delete_all_material_expressions(obj)
+    # Stage architecture and VFX are drawn with instanced static meshes. Without this
+    # usage flag the cooked game silently swaps in the default grid material.
+    obj.set_editor_property("used_with_instanced_static_meshes", True)
     if floor:
         uv = edit.create_material_expression(obj, ue.MaterialExpressionTextureCoordinate, -1100, 0)
-        uv.set_editor_property("u_tiling", 14.0)
-        uv.set_editor_property("v_tiling", 7.0)
+        uv.set_editor_property("u_tiling", tiling[0])
+        uv.set_editor_property("v_tiling", tiling[1])
         for texture, prop, sampler, y in (
             ("StoneDiffuse", ue.MaterialProperty.MP_BASE_COLOR, ue.MaterialSamplerType.SAMPLERTYPE_COLOR, 0),
             ("StoneNormal", ue.MaterialProperty.MP_NORMAL, ue.MaterialSamplerType.SAMPLERTYPE_NORMAL, 280),
@@ -41,7 +44,16 @@ def material(name, color, roughness, metallic=0, emissive=None, floor=False):
             node.set_editor_property("texture", library.load_asset("/Game/Lanka/Textures/" + texture))
             node.set_editor_property("sampler_type", sampler)
             edit.connect_material_expressions(uv, "", node, "UVs")
-            edit.connect_material_property(node, "RGB", prop)
+            if texture == "StoneDiffuse" and tint:
+                # Warm sandstone tint over the CC0 flagstone scan.
+                mul = edit.create_material_expression(obj, ue.MaterialExpressionMultiply, -420, 0)
+                tint_node = edit.create_material_expression(obj, ue.MaterialExpressionConstant3Vector, -700, 140)
+                tint_node.set_editor_property("constant", ue.LinearColor(*tint))
+                edit.connect_material_expressions(node, "RGB", mul, "A")
+                edit.connect_material_expressions(tint_node, "", mul, "B")
+                edit.connect_material_property(mul, "", prop)
+            else:
+                edit.connect_material_property(node, "RGB", prop)
     elif not emissive:
         node = edit.create_material_expression(obj, ue.MaterialExpressionConstant3Vector, -550, 0)
         node.set_editor_property("constant", ue.LinearColor(*color))
@@ -58,6 +70,29 @@ def material(name, color, roughness, metallic=0, emissive=None, floor=False):
         node.set_editor_property("default_value", ue.LinearColor(*emissive))
         edit.connect_material_property(node, "", ue.MaterialProperty.MP_EMISSIVE_COLOR)
     # Cooking compiles the saved material graph.
+    library.save_loaded_asset(obj)
+
+
+def matte(name, texture_name, brightness=1.0):
+    """Unlit two-sided matte-painting material, e.g. the painted Lanka backdrop."""
+    path = "/Game/Lanka/Materials"
+    obj = library.load_asset(f"{path}/{name}") if library.does_asset_exist(f"{path}/{name}") else None
+    if not obj:
+        obj = assets.create_asset(name, path, ue.Material, ue.MaterialFactoryNew())
+    edit = ue.MaterialEditingLibrary
+    edit.delete_all_material_expressions(obj)
+    obj.set_editor_property("shading_model", ue.MaterialShadingModel.MSM_UNLIT)
+    obj.set_editor_property("two_sided", True)
+    obj.set_editor_property("used_with_instanced_static_meshes", True)
+    sample = edit.create_material_expression(obj, ue.MaterialExpressionTextureSample, -900, 0)
+    sample.set_editor_property("texture", library.load_asset("/Game/Lanka/Textures/" + texture_name))
+    sample.set_editor_property("sampler_type", ue.MaterialSamplerType.SAMPLERTYPE_COLOR)
+    mul = edit.create_material_expression(obj, ue.MaterialExpressionMultiply, -520, 0)
+    level = edit.create_material_expression(obj, ue.MaterialExpressionConstant, -700, 140)
+    level.set_editor_property("r", brightness)
+    edit.connect_material_expressions(sample, "RGB", mul, "A")
+    edit.connect_material_expressions(level, "", mul, "B")
+    edit.connect_material_property(mul, "", ue.MaterialProperty.MP_EMISSIVE_COLOR)
     library.save_loaded_asset(obj)
 
 
@@ -88,13 +123,31 @@ for texture in import_asset(project.parent / "nor_gl.jpg", textures, "StoneNorma
     texture.set_editor_property("srgb", False)
     texture.set_editor_property("flip_green_channel", True)
     library.save_loaded_asset(texture)
-material("Courtyard", (0, 0, 0), 0.72, floor=True)
-material("Basalt", (0.085, 0.049, 0.035), 0.9)
-material("Sandstone", (0.24, 0.115, 0.062), 0.83)
-material("Gold", (0.44, 0.235, 0.08), 0.43, 0.56)
-material("Obsidian", (0.035, 0.027, 0.035), 0.78)
-material("Ember", (0, 0, 0), 0.5, emissive=(3.8, 0.44, 0.045))
-material("Water", (0, 0, 0), 0.5, emissive=(0.14, 1.5, 3.7))
+material("Courtyard", (0, 0, 0), 0.38, floor=True, tint=(0.62, 0.43, 0.30), tiling=(142.0, 142.0))
+material("Basalt", (0.11, 0.068, 0.05), 0.9)
+material("Sandstone", (0.5, 0.29, 0.15), 0.82)
+material("SandstoneLight", (0.72, 0.48, 0.27), 0.76)
+material("Marble", (0.72, 0.62, 0.5), 0.35)
+material("Gold", (0.95, 0.62, 0.2), 0.3, 0.7)
+material("GoldDark", (0.46, 0.25, 0.075), 0.42, 0.7)
+material("Obsidian", (0.035, 0.025, 0.032), 0.4)
+material("BannerRed", (0.4, 0.03, 0.025), 0.9)
+material("BannerGold", (1.0, 0.65, 0.16), 0.4, 0.5)
+# Unlit emissives: values above 1 clip per channel, so keep the ratios orange/gold
+# (over-bright red, green and blue together turns into flat white under bloom).
+material("Ember", (0, 0, 0), 0.5, emissive=(2.4, 0.6, 0.08))
+material("Flame", (0, 0, 0), 0.5, emissive=(2.0, 0.42, 0.045))
+material("FlameCore", (0, 0, 0), 0.5, emissive=(4.5, 2.0, 0.4))
+material("GoldFlare", (0, 0, 0), 0.5, emissive=(2.8, 1.15, 0.12))
+material("Water", (0, 0, 0), 0.5, emissive=(0.14, 1.3, 3.2))
+material("Window", (0, 0, 0), 0.5, emissive=(2.2, 0.8, 0.2))
+material("Shadow", (0.012, 0.008, 0.012), 0.95)
+for texture in import_asset(project.parent / "lanka.png", textures, "LankaBackdrop"):
+    if isinstance(texture, ue.Texture2D):
+        texture.set_editor_property("compression_settings", ue.TextureCompressionSettings.TC_DEFAULT)
+        texture.set_editor_property("srgb", True)
+        library.save_loaded_asset(texture)
+matte("LankaMatte", "LankaBackdrop", 1.1)
 if not library.does_asset_exist("/Game/Lanka/Effects/ImpactDust"):
     library.make_directory("/Game/Lanka/Effects")
     template = ue.load_object(None, "/Niagara/DefaultAssets/Templates/Systems/RadialBurst.RadialBurst")

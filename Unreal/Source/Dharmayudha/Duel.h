@@ -21,7 +21,7 @@ enum class Move : std::uint8_t
     Brahmastra, Chandrahasa, Quake, Nightfall, Special, Jump
 };
 enum class Height : std::uint8_t { High, Mid, Low, Grab };
-enum class Result : std::uint8_t { Miss, Escape, Guard, Counter, Hit, Wall };
+enum class Result : std::uint8_t { Miss, Escape, Guard, Counter, Hit, Wall, Parry };
 enum class Phase : std::uint8_t { Menu, Select, Settings, Intro, Fight, Pause, RoundEnd, Finish };
 
 struct Attack
@@ -33,6 +33,10 @@ struct Attack
     int Damage;
     Height Level;
     int Stun;
+    // Strike hitbox, in the attacker's local frame: centre offset forward (HitX) and up
+    // (HitZ) from the feet, then half extents along X (HalfX), Z (HalfZ) and Y (HalfY).
+    // Adapted from NightSkyEngine's collision-box model for a fixed-step 2.5D duel.
+    double HitX, HitZ, HalfX, HalfZ, HalfY;
 };
 
 const Attack& Data(Move Which);
@@ -43,6 +47,7 @@ struct Input
     int Walk = 0, Step = 0;
     bool Crouch = false;
     Move Command = Move::None;
+    bool Dodge = false;
 };
 
 struct Fighter
@@ -50,13 +55,15 @@ struct Fighter
     Point Position{};
     Move Current = Move::None, Buffer = Move::None;
     int HP = 100, Meter = 0, Wins = 0, Facing = 1, Frame = 0, Stun = 0, Block = 0,
-          Chain = 0, TTL = 0, Escape = 0, Walk = 0;
+          StunDuration = 0, Chain = 0, TTL = 0, Escape = 0, Walk = 0, GuardAge = 0, Dodge = 0;
     float Vertical = 0;
-    bool Guard = false, Low = false, Spent = false, Down = false;
+    double DodgeX = 0, DodgeY = 0, Warped = 0;
+    bool Followup = false, Guard = false, Low = false, Spent = false, Down = false;
 
     void Reset(int Index);
     void Tick(const Fighter& Opponent, int Index, Input Controls);
     bool Active() const;
+    bool Invulnerable() const;
     Result Receive(Fighter& Source, Move Which);
 };
 
@@ -82,7 +89,7 @@ struct Match
     std::vector<Contact> Contacts;
     Phase State = Phase::Menu;
     int Human = 0, Timer = 3600, Countdown = 0, Winner = NoWinner, Freeze = 0,
-          Ticks = 0, Hits = 0, ShotsFired = 0, StepFrames = 0, StepDirection = -1;
+          Ticks = 0, Hits = 0, ShotsFired = 0;
     bool Training = false, Demo = false;
     std::mt19937 Random{118};
 
@@ -91,7 +98,7 @@ struct Match
     void Round();
     void Tick(Input Controls);
     Input Think(int Index);
-    void Sidestep();
+    void Dodge(int Index);
     bool Impact(int Owner, Move Which);
 };
 }
