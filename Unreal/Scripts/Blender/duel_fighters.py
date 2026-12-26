@@ -168,12 +168,45 @@ def sculpt():
                 (x,y,z),w=drape(h+t*.022,k)
                 return (x,y,z+.003),w
             surface(gold,2,52,piping)
+        # Bias-cut outer wrap. Let each side follow its own thigh below the waist.
+        def wrap(t,k,lift=0):
+            a=tau*(1.12*k-.09)
+            fold=.008*cos(18*a+3*t)+.004*cos(31*a-2*t)
+            radius=.17+.061*(1-t)+fold+lift
+            drop=.089*(1-t)*cos(a-.65)
+            blend=(1-t)**2*.8
+            left=.5+.5*max(-1,min(1,5*sin(a)))
+            return (radius*sin(a),.895+.196*t-drop,.037+.78*radius*cos(a)),{
+                'Hips':1-blend,'LeftUpLeg':blend*left,'RightUpLeg':blend*(1-left)}
+        surface(cloth,16,112,wrap)
+        for h in (.025,.105):
+            surface(gold,2,112,lambda t,k:wrap(h+.024*t,k,.003))
+        # Raised woven chevrons and a folded edge on the front panel.
+        def chevron(t,k):
+            (x,y,z),weights=drape(.125+.035*abs(sin(13*pi*k))+.018*t,k)
+            return (x,y,z+.003),weights
+        surface(gold,2,156,chevron)
+        def turn(t,k):
+            (x,y,z),weights=drape(0,k)
+            return (x,y-.004*sin(pi*t),z-.004*(1-cos(pi*t))),weights
+        surface(cloth,4,52,turn)
+        # Rudraksha beads sit along the inner necklace.
+        for i in range(-10,11):
+            a=i*.106
+            def bead(t,k):
+                r=.0095*(1+.10*cos(6*tau*k))*sin(pi*t)
+                return (.136*sin(a)+r*sin(tau*k),1.52-.146*cos(a)+.01*cos(pi*t),
+                        .026+.153*cos(a)+r*cos(tau*k)),{'Spine2':1}
+            surface(leather if i%5 else gold,6,12,bead)
         def sash(t,k):
             a=k*tau
             r=.176+.012*sin(t*pi)+.003*cos(28*a)
             return (r*sin(a),1.048+t*.077+.024*sin(a),.048+.77*r*cos(a)),{'Hips':1}
         surface(gold,8,96,sash)
-        for h in (.12,.8):surface(red,1,96,lambda t,k:sash(h+t*.075,k))
+        def inlay(t,k):
+            (x,y,z),weights=sash(t,k)
+            return (x*1.012,y,.048+(z-.048)*1.012),weights
+        for h in (.12,.8):surface(red,1,96,lambda t,k:inlay(h+t*.075,k))
         for scale in (1,.81):
             surface(gold,6,64,lambda t,k:((.148*scale*sin(tau*k),1.526-.156*scale*max(0,cos(tau*k))+.014*t,.017+.15*cos(tau*k)),{'Spine2':1}))
         # Shaped lacquered back quiver, lip bands and feathered shafts.
@@ -190,34 +223,52 @@ def sculpt():
             tube(gold,base-u*.09,tip,.005,'Spine2',8)
             surface(red if i%2 else gold,4,2,lambda t,k:(tip-u*(.01+t*.075)+v*((k-.5)*.038*sin(t*pi)**.5),{'Spine2':1}))
     else:
-        # Preserve the authored armour and move the nine textured heads into
-        # one descending crown arc with a central upper crest.
-        x=read(mesh[1]['attributes']['POSITION'])
-        groups=np.split(x,9)
-        for points,slot in zip(groups,[-1,1,-2,2,-3,3,-4,4,0]):
+        # Keep the nine original textured heads and their head-joint weights.
+        # Stagger two tiers in depth, with a clear lane for the primary face.
+        attrs=mesh[1]['attributes']
+        x=read(attrs['POSITION'])
+        normals=read(attrs['NORMAL'])
+        slots=[(-1,0),(1,0),(-2,0),(2,0),(-.5,1),(.5,1),(-1.5,1),(1.5,1),(0,2)]
+        bounds=[]
+        for points,ns,(slot,tier) in zip(np.split(x,9),np.split(normals,9),slots):
             center=(points.min(0)+points.max(0))*.5
-            size=.87 if slot else .83
-            cx=.153*slot
-            cy=2.039-.009*slot**2 if slot else 2.164
-            cz=-.083-.045*abs(slot)
-            points[:]=(points-center)*size+[cx,cy,cz]
-            tube(gold,(cx,cy-.105,cz),(cx,cy-.05,cz),.041,'Head')
-            # Preserve the sculpted crowns. Add chased rims, petal reliefs and ruby bosses.
+            size=(.88,.80,.77)[tier]
+            cx=.194*slot
+            cy=(1.957,2.158,2.349)[tier]-.028*abs(slot)
+            cz=(-.095,-.176,-.216)[tier]-.047*abs(slot)
+            angle=.24*slot
+            rotation=np.array([[cos(angle),0,sin(angle)],[0,1,0],[-sin(angle),0,cos(angle)]])
+            points[:]=(points-center)@rotation.T*size+[cx,cy,cz]
+            ns[:]=ns@rotation.T
+            bounds.append((points.min(0),points.max(0)))
+            def local(dx,dy,dz):
+                return (cx+dx*cos(angle)+dz*sin(angle),cy+dy,cz+dz*cos(angle)-dx*sin(angle)),{'Head':1}
+            def collar(t,k):
+                a=tau*k
+                r=.043+.028*(1-t)**2+.004*cos(12*a)
+                return local(r*sin(a),-.144+.086*t,r*cos(a)-.013)
+            surface(leather,6,24,collar)
             def diadem(t,k):
                 theta=k*tau
-                r=.069-.032*t+.004*cos(16*theta)+.005*sin(pi*3*t)
-                return (cx+r*sin(theta),cy+.047+.046*t+.011*cos(8*theta)*t,cz+.014+r*cos(theta)),{'Head':1}
+                r=(.069-.032*t+.004*cos(16*theta)+.005*sin(pi*3*t))*size/.87
+                return local(r*sin(theta),(.047+.046*t+.011*cos(8*theta)*t)*size/.87,.014+r*cos(theta))
             surface(gold,9,48,diadem)
-            surface(red,8,12,lambda t,k:((cx+.012*sin(pi*t)*cos(tau*k),cy+.061+.017*cos(pi*t),cz+.088+.01*sin(pi*t)*sin(tau*k)),{'Head':1}))
-        acc=d['accessors'][mesh[1]['attributes']['POSITION']]
+            surface(red,8,12,lambda t,k:local(.012*sin(pi*t)*cos(tau*k),.061+.017*cos(pi*t),.082*size/.87+.01*sin(pi*t)*sin(tau*k)))
+        for i,(lo,hi) in enumerate(bounds):
+            for other_lo,other_hi in bounds[:i]:
+                assert np.any(hi<other_lo) or np.any(other_hi<lo), 'Secondary head bounds intersect'
+        acc=d['accessors'][attrs['POSITION']]
         acc.update(min=x.min(0).tolist(),max=x.max(0).tolist())
-        for sign in (-1,1):
-            for i in range(4):
-                def base(k):
-                    return (.153*k*sign,1.959-.009*k*k,-.083-.045*k)
-                tube(gold,base(i),base(i+1),.028,'Head')
-                tube(leather,(0,1.78,-.14),base(i+1),.032,'Head')
-            tube(gold,(0,1.87,-.13),(0,2.09,-.083),.033,'Head')
+        # A continuous fluted gorget replaces the radial support rods.
+        for width,base,top,depth in [(.435,1.53,1.88,-.184),(.329,1.81,2.07,-.22),(.105,2.01,2.245,-.23)]:
+            def mantle(t,k,lift=0):
+                a=tau*k
+                r=.054+.015*sin(pi*t)+.006*cos(22*a)+lift
+                return (width*(.68+.32*t)*sin(a),base+(top-base)*t-.05*sin(a)**2,
+                        depth+r*cos(a)+.061*(1-t)),{'Head':1}
+            surface(leather,10,84,mantle)
+            for h in (.15,.83):
+                surface(gold,3,84,lambda t,k:mantle(h+.065*t,k,.003))
         # Remove the hidden prototype sword triangles. The gameplay blade is a socket component.
         del mesh[2:]
     for mat,vs in verts.items():
@@ -239,6 +290,17 @@ for name in ['Rama','Ravana']:
     load(name)
     verts={};faces={}
     sculpt()
+    if '--check-geometry' in sys.argv:
+        for primitive in mesh:
+            attrs=primitive['attributes']
+            positions=read(attrs['POSITION'])
+            weights=read(attrs['WEIGHTS_0'])
+            assert np.isfinite(positions).all() and np.isfinite(read(attrs['NORMAL'])).all()
+            assert np.allclose(weights.sum(axis=1),1,atol=1e-4) and weights.min()>=0
+            assert read(attrs['JOINTS_0']).max()<len(j)
+            assert read(primitive['indices']).max()<len(positions)
+        print('Geometry OK',name,sum(len(read(p['attributes']['POSITION'])) for p in mesh),'vertices')
+        continue
     # Recenter travelling Mixamo tracks, since Duel owns world-space movement.
     for anim in d['animations']:
         for c in anim['channels']:
