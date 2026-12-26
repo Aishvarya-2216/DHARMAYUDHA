@@ -109,7 +109,11 @@ void Fighter::Tick(const Fighter& Opponent, int Index, Input Controls)
                 {Move::Agneyastra, Move::Varunastra, Move::Brahmastra},
                 {Move::Chandrahasa, Move::Quake, Move::Nightfall}
             };
-            Buffer = Specials[Index][Meter >= 100 ? 2 : static_cast<int>(Controls.Crouch)];
+            // A damaging first slash can fill the meter mid-string. Preserve
+            // the follow-up command without spending the newly earned super.
+            const bool Repeat = Current == Move::Chandrahasa && Confirmed && !Followup &&
+                !Controls.Crouch && Frame < Timing().Startup + Timing().Active + 4;
+            Buffer = Repeat ? Move::Chandrahasa : Specials[Index][Meter >= 100 ? 2 : static_cast<int>(Controls.Crouch)];
         }
     }
     DodgeTTL = std::max(0, DodgeTTL - 1);
@@ -353,17 +357,16 @@ Input Match::Think(int Index)
     return Controls;
 }
 
-bool Match::Impact(int Owner, Move Which)
+bool Match::Impact(int Owner, Move Which, const Shot* Projectile)
 {
     Fighter& Source = Units[Owner];
     Fighter& Target = Units[1 - Owner];
     const Box Body = HurtBox(Target);
-    const double Side = Target.Position.X >= Source.Position.X ? 1.0 : -1.0;
+    const double Side = Projectile ? Projectile->Direction : Source.Facing;
+    const Point Strike = Projectile ? Projectile->Tip : StrikeBox(Source).Center;
     const Point At{Body.Center.X - Side * Body.Half.X,
-                   std::clamp(Source.Position.Y, Body.Center.Y - Body.Half.Y, Body.Center.Y + Body.Half.Y),
-                   std::clamp(Data(Which).Reach ? Source.Position.Z + Data(Which).HitZ :
-                              (Data(Which).Level == Height::Low ? 42.0 : 147.0),
-                              Body.Center.Z - Body.Half.Z, Body.Center.Z + Body.Half.Z)};
+                   std::clamp(Strike.Y, Body.Center.Y - Body.Half.Y, Body.Center.Y + Body.Half.Y),
+                   std::clamp(Strike.Z, Body.Center.Z - Body.Half.Z, Body.Center.Z + Body.Half.Z)};
     const Result Outcome = Target.Receive(Source, Which);
     if (Outcome == Result::Miss) { return false; }
     ++Hits;
@@ -456,7 +459,7 @@ void Match::Tick(Input Controls)
         }
         const Point Offset = Units[1 - Projectile.Owner].Position - Projectile.Tip;
         const bool Touch = std::abs(Offset.X) < 37 && std::abs(Offset.Y) < 40 && Offset.Z <= 0 && Offset.Z >= -196;
-        if (Touch) { Impact(Projectile.Owner, Projectile.Which); }
+        if (Touch) { Impact(Projectile.Owner, Projectile.Which, &Projectile); }
         if (Touch || std::abs(Projectile.Tip.X) > 700) { Shots.erase(Shots.begin() + Index); }
         else { ++Index; }
     }

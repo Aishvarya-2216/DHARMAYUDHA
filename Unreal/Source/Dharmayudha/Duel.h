@@ -111,6 +111,6 @@ struct Match
     void Tick(Input Controls);
     Input Think(int Index);
     void Dodge(int Index);
-    bool Impact(int Owner, Move Which);
+    bool Impact(int Owner, Move Which, const Shot* Projectile = nullptr);
 };
 }

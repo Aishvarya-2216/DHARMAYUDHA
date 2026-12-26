@@ -24,8 +24,10 @@ void VerifyCombat(Reporter& Report)
     Report.TestTrue("No arrow before frame 28", Game.Shots.empty());
     Game.Tick({});
     Report.TestEqual("Release on frame 28", static_cast<int>(Game.Shots.size()), 1);
-    for (int Frame = 0; Frame < 15; ++Frame) { Game.Tick({}); }
+    for (int Frame = 0; Frame < 15 && !Game.Shots.empty(); ++Frame) { Game.Tick({}); }
     Report.TestEqual("Agneyastra deals 14 damage", B.HP, 86);
+    Report.TestTrue("Arrow contact follows tip height", Game.Contacts.size() == 1 &&
+        Game.Contacts[0].Position.Z == 147 && Game.Contacts[0].Position.X == 131);
     Report.TestTrue("Arrow despawns after contact", Game.Shots.empty());
 
     Game.Round();
@@ -141,6 +143,7 @@ void VerifyCombat(Reporter& Report)
             Game.Human = 1;
             B.Position.X = 0;
             A.Position.X = Side * Gap;
+            if (Gap == 185) { B.Meter = 80; }
             const Input Slash{0,0,false,Move::Special};
             Game.Tick(Slash);
             for (int Tick = 1; Tick < 23; ++Tick) { Game.Tick({}); }
@@ -158,6 +161,7 @@ void VerifyCombat(Reporter& Report)
             for (int Tick = 0; Tick < 6; ++Tick) { Game.Tick({}); }
             Report.TestTrue("Hit-stop input chains at first recovery frame", B.Followup && B.Frame == 0);
             for (int Tick = 0; Tick < 18; ++Tick) { Game.Tick({}); }
+            if (Gap == 185) { Report.TestEqual("Repeat L preserves newly full meter", B.Meter, 100); }
             Report.TestTrue("Second slash connects through pushback before stun ends", B.Chain == 2 && A.HP == 62 && B.Spent);
         }
         Game.Round();
