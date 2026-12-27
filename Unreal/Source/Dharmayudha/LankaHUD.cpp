@@ -18,13 +18,13 @@ const FLinearColor Bronze(0.42, 0.26, 0.11, 1);
 const FLinearColor Paper(1.0, 0.94, 0.82, 1);
 const FLinearColor Ink(0.02, 0.012, 0.016, 0.96);
 const FLinearColor Scarlet(0.36, 0.04, 0.045, 0.97);
-const TCHAR* Names[] = {TEXT("RAMA"), TEXT("RAVANA")};
-const TCHAR* Epithets[] = {TEXT("MARYADA PURUSHOTTAM"), TEXT("LANKESHWARA  ·  DASHANANA")};
-const TCHAR* Weapons[] = {TEXT("KODANDA  ·  THE DIVINE BOW"), TEXT("CHANDRAHASA  ·  THE MOON BLADE")};
-const TCHAR* Ultimates[] = {TEXT("BRAHMASTRA"), TEXT("DASHANANA'S WRATH")};
+const TCHAR* Names[] = {TEXT("RAMA"),TEXT("RAVANA"),TEXT("HANUMAN"),TEXT("KUMBHAKARNA"),TEXT("LAKSHMANA"),TEXT("MEGHNAD")};
+const TCHAR* Epithets[] = {TEXT("AYODHYA   /   DIVINE ARCHER"), TEXT("LANKA   /   DEMON KING"), TEXT("AYODHYA   /   WIND SON"), TEXT("LANKA   /   THE SLEEPING GIANT"), TEXT("AYODHYA   /   ROYAL GUARD"), TEXT("LANKA   /   CONQUEROR OF INDRA")};
+const TCHAR* Weapons[] = {TEXT("KODANDA     /     BALANCED"),TEXT("CHANDRAHASA     /     TECHNICAL"),TEXT("GADA     /     MOBILE"),TEXT("BRAWLER     /     HEAVY"),TEXT("BOW     /     COUNTER"),TEXT("ASTRA     /     CONTROL")};
+const TCHAR* Ultimates[] = {TEXT("BRAHMASTRA"),TEXT("DASHANANA'S WRATH"),TEXT("MAHABALI"),TEXT("COLOSSAL FURY"),TEXT("DIVINE ASTRA"),TEXT("NAGAPASHA")};
 const TCHAR* Qualities[] = {TEXT("Low"), TEXT("Medium"), TEXT("High"), TEXT("Ultra")};
 const TCHAR* StatNames[] = {TEXT("POWER"), TEXT("SPEED"), TEXT("RANGE"), TEXT("DEFENCE")};
-const int32 Stats[2][4] = {{7, 9, 8, 6}, {10, 6, 7, 9}};
+const int32 Stats[6][4] = {{7,9,8,6},{10,6,7,9},{8,9,7,7},{10,4,6,10},{6,10,9,8},{7,7,10,6}};
 
 struct Designer
 {
@@ -265,7 +265,7 @@ void ALankaHUD::DrawHUD()
     LastHudTime = Now;
     for (int32 Index = 0; Index < 2; ++Index)
     {
-        const float HP = static_cast<float>(MatchState.Units[Index].HP);
+        const float HP = 100.f * MatchState.Units[Index].HP / MatchState.Units[Index].Style().Health;
         if (HP > GhostHP[Index]) { GhostHP[Index] = HP; }
         else { GhostHP[Index] = FMath::Max(HP, GhostHP[Index] - 26.0f * Dt); }
     }
@@ -273,18 +273,19 @@ void ALankaHUD::DrawHUD()
     if (State == Phase::Menu || State == Phase::Select)
     {
         // Cinematic left panel fading into the live 3D scene.
-        Draw.Gradient(0, 0, 1040, 1080, FLinearColor(0.012, 0.007, 0.01, 0.95), FLinearColor(0.012, 0.007, 0.01, 0.0), false);
+        if (State == Phase::Menu) { Draw.Gradient(0, 0, 1040, 1080, FLinearColor(0.012, 0.007, 0.01, 0.95), FLinearColor(0.012, 0.007, 0.01, 0.0), false);
+        }
         Draw.Gradient(0, 0, 1920, 130, FLinearColor(0, 0, 0, 0.6), FLinearColor(0, 0, 0, 0.0), true);
         Draw.Gradient(0, 900, 1920, 180, FLinearColor(0, 0, 0, 0.0), FLinearColor(0, 0, 0, 0.72), true);
         Draw.Rect(0, 0, 1920, 6, Gold);
         Draw.Rect(0, 1074, 1920, 6, Gold);
-        Draw.Title(TEXT("T H E   L A N K A   W A R"), 110, 124, 39, Gold);
+        if (State == Phase::Menu)
+        {
+            Draw.Title(TEXT("T H E   L A N K A   W A R"), 110, 124, 39, Gold);
         Draw.Title(TEXT("DHARMAYUDHA"), 104, 170, 136, Paper);
         Draw.Rule(110, 304, 640);
         Draw.Text(TEXT("A MYTHIC DUEL OF DHARMA AND ADHARMA"), 110, 342, 1.35f, Gold);
-        if (State == Phase::Menu)
-        {
-            const TCHAR* Options[] = {TEXT("FIGHT VS CPU"), TEXT("TRAINING"), TEXT("SETTINGS"), TEXT("EXIT")};
+            const TCHAR* Options[] = {TEXT("DUEL"), TEXT("TRAINING"), TEXT("SETTINGS"), TEXT("EXIT")};
             for (int32 Index = 0; Index < 4; ++Index)
             {
                 const float Y = 470 + Index * 78;
@@ -304,13 +305,13 @@ void ALankaHUD::DrawHUD()
             if (!MatchState.Training)
             {
                 const TCHAR* Levels[] = {TEXT("APPRENTICE"), TEXT("WARRIOR"), TEXT("EXPERT")};
-                Draw.Title(FString::Printf(TEXT("CPU   /   %s"), Levels[MatchState.Difficulty]), 960, 852, 30, BrightGold, true);
-                Draw.Text(TEXT("TAB / Y    Change difficulty"), 960, 903, .82f, Paper, true);
+                Draw.Title(FString::Printf(TEXT("%s"), MatchState.Versus ? TEXT("LOCAL VERSUS") : Levels[MatchState.Difficulty]), 960, 852, 30, BrightGold, true);
+                Draw.Text(MatchState.Versus ? TEXT("P1 Keyboard     P2 Gamepad") : TEXT("TAB / Y    CPU level"), 960, 903, .82f, Paper, true);
             }
             Draw.Rule(660, 122, 600);
             for (int32 Index = 0; Index < 2; ++Index)
             {
-                const bool Selected = MatchState.Human == Index;
+                const bool Selected = Mode->PickSlot == Index;
                 const float X = Index == 0 ? 90 : 1230;
                 const float Y = 716;
                 Draw.Rect(X, Y, 600, 256, FLinearColor(0.015, 0.008, 0.012, Selected ? 0.88 : 0.7));
@@ -321,9 +322,9 @@ void ALankaHUD::DrawHUD()
                     Draw.Rect(X, Y + 251, 600, 5, BrightGold);
                 }
                 Draw.Medallion(Index, X + 66, Y + 66, 44, Selected);
-                Draw.Title(Names[Index], X + 128, Y + 22, 54, Selected ? BrightGold : Paper);
-                Draw.Text(Epithets[Index], X + 130, Y + 90, 0.82f, Gold);
-                Draw.Text(Weapons[Index], X + 130, Y + 114, 0.82f, Paper);
+                Draw.Title(Names[MatchState.Units[Index].Hero], X + 128, Y + 22, 42, Selected ? BrightGold : Paper);
+                Draw.Text(Epithets[MatchState.Units[Index].Hero], X + 130, Y + 90, 0.82f, Gold);
+                Draw.Text(Weapons[MatchState.Units[Index].Hero], X + 130, Y + 114, 0.82f, Paper);
                 for (int32 Stat = 0; Stat < 4; ++Stat)
                 {
                     const float SY = Y + 150 + Stat * 25;
@@ -331,10 +332,12 @@ void ALankaHUD::DrawHUD()
                     for (int32 Pip = 0; Pip < 10; ++Pip)
                     {
                         Draw.Rect(X + 160 + Pip * 40, SY + 3, 32, 10,
-                                  Pip < Stats[Index][Stat] ? (Selected ? BrightGold : Gold) : FLinearColor(0.16, 0.1, 0.07, 1));
+                                  Pip < Stats[MatchState.Units[Index].Hero][Stat] ? (Selected ? BrightGold : Gold) : FLinearColor(0.16, 0.1, 0.07, 1));
                     }
                 }
             }
+            Draw.Text(TEXT("LEFT / RIGHT    Cycle fighter       UP / DOWN    Choose slot"),960,145,.82f,Paper,true);
+            if (!MatchState.Training) { Draw.Text(TEXT("V    CPU / Local versus"),960,941,.82f,Gold,true); }
             Draw.Gradient(760, 990, 400, 44, FLinearColor(0.62, 0.12, 0.04, 0.95), FLinearColor(0.25, 0.04, 0.03, 0.9), false);
             Draw.Frame(760, 990, 400, 44, 2, BrightGold);
             Draw.Title(TEXT("ENTER THE ARENA"), 960, 999, 26, BrightGold, true);
@@ -384,14 +387,14 @@ void ALankaHUD::DrawHUD()
         constexpr float Y = 56, Height = 30;
         const bool Charged = Unit.Meter >= 100;
         Draw.Medallion(Index, Right ? 1860 : 60, 82, 44, Charged);
-        Draw.HealthBar(X, Y, Width, Height, static_cast<float>(Unit.HP), GhostHP[Index], Right);
+        Draw.HealthBar(X, Y, Width, Height, 100.f * Unit.HP / Unit.Style().Health, GhostHP[Index], Right);
         const FString RoleLabel = MatchState.Demo || MatchState.Human != Index ?
-            (MatchState.Training ? TEXT("PRACTICE") : TEXT("CPU")) : TEXT("P1");
-        Draw.Title(Names[Index], Right ? X + Width - 110 : X + 110, 88, 49, Paper, true);
+            (MatchState.Training ? TEXT("PRACTICE") : MatchState.Versus ? TEXT("P2") : TEXT("CPU")) : TEXT("P1");
+        Draw.Title(Names[MatchState.Units[Index].Hero], Right ? X + Width - 110 : X + 110, 88, 36, Paper, true);
         Draw.Text(RoleLabel, Right ? X + 70 : X + Width - 70, 99, 1.18f, Gold, true);
         const float MeterX = Right ? X + Width - 380 : X;
         Draw.MeterBar(MeterX, 136, 380, 10, static_cast<float>(Unit.Meter), Right);
-        Draw.Title(Ultimates[Index], MeterX + 190, 150, 26,
+        Draw.Title(Ultimates[MatchState.Units[Index].Hero], MeterX + 190, 150, 26,
                    Charged ? BrightGold : FLinearColor(0.72, 0.52, 0.26, 0.9), true);
         for (int32 Slot = 0; Slot < 2; ++Slot)
         {
@@ -468,10 +471,10 @@ void ALankaHUD::DrawHUD()
         if (IsUltimate(Attack) && State == Phase::Fight)
         {
             Draw.Gradient(0, 890, 1920, 120, FLinearColor(0, 0, 0, 0.0), FLinearColor(0, 0, 0, 0.74), true);
-            Draw.Title(Ultimates[Index], 960, 912, 58, BrightGold, true);
+            Draw.Title(Ultimates[MatchState.Units[Index].Hero], 960, 912, 58, BrightGold, true);
             Draw.Rect(700, 984, 520, 2, Gold);
             Draw.Diamond(960, 985, 7, BrightGold);
-            Draw.Text(Index == 0 ? TEXT("RAMA  ·  THE DIVINE ARROW OF CREATION") : TEXT("RAVANA  ·  THE TEN-FACED WRATH"),
+            Draw.Text(Epithets[MatchState.Units[Index].Hero],
                       960, 996, 0.85f, Gold, true);
         }
         else if (Attack >= Duel::Move::Agneyastra && !IsUltimate(Attack))
@@ -499,7 +502,7 @@ void ALankaHUD::DrawHUD()
     {
         Draw.Rect(0, 0, 1920, 1080, FLinearColor(0.012, 0.007, 0.01, 0.82));
         const FString Title = State == Phase::Pause ? TEXT("PAUSED") :
-            FString(Names[MatchState.Winner == 1 ? 1 : 0]) + TEXT(" WINS");
+            FString(Names[MatchState.Units[MatchState.Winner == 1 ? 1 : 0].Hero]) + TEXT(" WINS");
         if (State == Phase::Finish)
         {
             Draw.Title(TEXT("V I C T O R Y"), 960, 236, 28, Gold, true);

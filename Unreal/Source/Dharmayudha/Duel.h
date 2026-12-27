@@ -42,6 +42,24 @@ struct Attack
 const Attack& Data(Move Which);
 bool IsUltimate(Move Which);
 
+enum HeroId { Rama, Ravana, Hanuman, Kumbhakarna, Lakshmana, Meghnad, HeroCount };
+struct Profile
+{
+    const char* Name;
+    int Health;
+    double Speed, Power, Reach, Scale;
+    int ParryFrames;
+    bool Archer;
+};
+inline constexpr Profile Roster[HeroCount] = {
+    {"Rama",100,6.1,1.,1.,1.,3,true},
+    {"Ravana",100,5.2,1.,1.,1.,3,false},
+    {"Hanuman",103,6.55,.97,1.04,1.05,3,false},
+    {"Kumbhakarna",118,4.35,1.13,1.10,1.23,2,false},
+    {"Lakshmana",91,7.05,.91,.95,.96,5,true},
+    {"Meghnad",96,5.85,.98,1.02,1.02,3,true}
+};
+
 struct Input
 {
     int Walk = 0, Step = 0;
@@ -52,6 +70,8 @@ struct Input
 
 struct Fighter
 {
+    int Hero = Rama;
+    const Profile& Style() const { return Roster[Hero]; }
     Point Position{};
     Move Current = Move::None, Buffer = Move::None;
     int HP = 100, Meter = 0, Wins = 0, Facing = 1, Frame = 0, Stun = 0, Block = 0,
@@ -96,12 +116,15 @@ struct Contact
 struct Match
 {
     Fighter Units[2];
+    Match() { Units[1].Hero = Ravana; }
     std::vector<Shot> Shots;
     std::vector<Contact> Contacts;
     Phase State = Phase::Menu;
     int Human = 0, Timer = 3600, Countdown = 0, Winner = NoWinner, Freeze = 0,
           Ticks = 0, Hits = 0, ShotsFired = 0;
     Input FrozenInput{};
+    Input FrozenSecond{};
+    bool Versus = false;
     bool Training = false, Demo = false;
     int Difficulty = 1;
     std::mt19937 Random{118};
@@ -109,7 +132,7 @@ struct Match
     void Menu();
     void Start(int Seed);
     void Round();
-    void Tick(Input Controls);
+    void Tick(Input Controls, Input Second = {});
     Input Think(int Index);
     void Dodge(int Index);
     bool Impact(int Owner, Move Which, const Shot* Projectile = nullptr);

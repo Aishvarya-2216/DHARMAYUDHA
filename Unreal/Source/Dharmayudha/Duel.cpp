@@ -1,6 +1,7 @@
 #include "Duel.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iterator>
 
@@ -48,7 +49,26 @@ const Attack& Fighter::Timing() const
         Value.Startup = 18;
         return Value;
     }();
-    return Followup && Current == Move::Chandrahasa ? Second : Data(Current);
+    static const auto Styles = [] {
+        std::array<std::array<Attack, 16>, HeroCount> Attacks{};
+        for (int HeroIndex = 0; HeroIndex < HeroCount; ++HeroIndex)
+        {
+            for (int Id = 0; Id < 16; ++Id)
+            {
+                auto& A = Attacks[HeroIndex][Id];
+                A = Id == 15 ? Second : Data(static_cast<Move>(Id));
+                if (Id == 0) { continue; }
+                A.Reach *= Roster[HeroIndex].Reach;
+                A.HitX *= Roster[HeroIndex].Reach;
+                if (HeroIndex == Lakshmana) { A.Startup -= 2; A.Recovery -= 2; }
+                if (HeroIndex == Kumbhakarna) { A.Startup += 3; A.Recovery += 3; }
+                if (HeroIndex == Hanuman && Id == int(Move::Nightfall)) { A.Startup = 35; }
+                if (HeroIndex == Meghnad && Id == int(Move::Brahmastra)) { A.Stun += 14; }
+            }
+        }
+        return Attacks;
+    }();
+    return Styles[Hero][Followup && Current == Move::Chandrahasa ? 15 : int(Current)];
 }
 
 Box HurtBox(const Fighter& Unit)
@@ -80,7 +100,10 @@ bool Box::Overlaps(const Box& Other) const
 void Fighter::Reset(int Index)
 {
     const int PreviousWins = Wins;
+    const int Identity = Hero;
     *this = Fighter{};
+    Hero = Identity;
+    HP = Style().Health;
     Wins = PreviousWins;
     Facing = 1 - Index * 2;
     Position.X = -165 * Facing;
@@ -88,6 +111,7 @@ void Fighter::Reset(int Index)
 
 void Fighter::Tick(const Fighter& Opponent, int Index, Input Controls)
 {
+    (void)Index;
     const Move Command = Controls.Command;
     if (Controls.Dodge)
     {
@@ -113,7 +137,7 @@ void Fighter::Tick(const Fighter& Opponent, int Index, Input Controls)
             // the follow-up command without spending the newly earned super.
             const bool Repeat = Current == Move::Chandrahasa && Confirmed && !Followup &&
                 !Controls.Crouch && Frame < Timing().Startup + Timing().Active + 4;
-            Buffer = Repeat ? Move::Chandrahasa : Specials[Index][Meter >= 100 ? 2 : static_cast<int>(Controls.Crouch)];
+            Buffer = Repeat ? Move::Chandrahasa : Specials[Style().Archer ? 0 : 1][Meter >= 100 ? 2 : static_cast<int>(Controls.Crouch)];
         }
     }
     DodgeTTL = std::max(0, DodgeTTL - 1);
@@ -182,7 +206,7 @@ void Fighter::Tick(const Fighter& Opponent, int Index, Input Controls)
         TTL = 0;
         if (Buffer == Move::Jump)
         {
-            if (Position.Z == 0) { Vertical = 11.5f; }
+            if (Position.Z == 0) { Vertical = Hero == Hanuman ? 14.f : Hero == Kumbhakarna ? 10.f : 11.5f; }
         }
         else
         {
@@ -196,7 +220,7 @@ void Fighter::Tick(const Fighter& Opponent, int Index, Input Controls)
         }
     }
     Walk = Controls.Walk;
-    Position.X += Walk * (Index == 0 ? 6.1 : 5.2) * (Low ? 0.42 : 1.0);
+    Position.X += Walk * Style().Speed * (Low ? 0.42 : 1.0);
     Position.Y = std::clamp(Position.Y + Controls.Step * 4.7, -87.0, 87.0);
 }
 
@@ -227,7 +251,7 @@ Result Fighter::Receive(Fighter& Source, Move Which)
     {
         // Parry (Unreal-Melee-Combat-System concept): guarding in the first instants
         // turns the strike around, stunning the attacker and awarding meter.
-        if (Guard && !Block && GuardAge <= 3)
+        if (Guard && !Block && GuardAge <= Style().ParryFrames)
         {
             Block = 9;
             Position.X += Direction * 6;
@@ -246,12 +270,12 @@ Result Fighter::Receive(Fighter& Source, Move Which)
     }
     const bool Counter = Current != Move::None && Frame < Timing().Startup;
     Source.Chain = Stun || Position.Z > 0 ? Source.Chain + 1 : 1;
-    const int Damage = std::max(1, RoundDamage(AttackData.Damage * (Counter ? 1.25 : 1.0) *
+    const int Damage = std::max(1, RoundDamage(AttackData.Damage * Source.Style().Power * (Counter ? 1.25 : 1.0) *
         std::max(0.5, 1.0 - 0.09 * (Source.Chain - 1))));
     HP = std::max(0, HP - Damage);
     Meter = std::min(100, Meter + Damage * 2);
     if (!IsUltimate(Which)) { Source.Meter = std::min(100, Source.Meter + Damage); }
-    StunDuration = Stun = AttackData.Stun + (Counter ? 6 : 0);
+    StunDuration = Stun = AttackData.Stun + (Which == Move::Brahmastra && Source.Hero == Meghnad ? 14 : 0) + (Counter ? 6 : 0);
     Followup = false;
     Current = Move::None;
     Guard = Low = false;
@@ -293,7 +317,7 @@ void Match::Round()
     Timer = 3600;
     Countdown = 95;
     Freeze = 0;
-    FrozenInput = {};
+    FrozenInput = FrozenSecond = {};
     Winner = NoWinner;
     State = Phase::Intro;
 }
@@ -336,8 +360,13 @@ Input Match::Think(int Index)
         Controls.Walk = -Unit.Facing;
         if (Expert) { Controls.Crouch = Other.Timing().Level == Height::Low; }
     }
+    if (!Demo && std::abs(Other.Position.X) > 490 && Other.Stun > 0 && Distance < 145)
+    {
+        Controls.Walk = -Unit.Facing;
+        return Controls;
+    }
     // The archer creates firing space before spending meter on a bow special.
-    if (Index == 0 && Unit.Meter >= 60 && Distance < 300 && (Ticks / 30) % 2 == 1 && Chance(Random) < 0.3f)
+    if (Unit.Style().Archer && Unit.Meter >= 60 && Distance < 300 && (Ticks / 30) % 2 == 1 && Chance(Random) < 0.3f)
     {
         Controls.Walk = -Unit.Facing;
     }
@@ -365,8 +394,8 @@ Input Match::Think(int Index)
             {Move::Jab, Move::Cross, Move::Kick, Move::Round, Move::Throw, Move::Jump},
             {Move::Jab, Move::Cross, Move::Kick, Move::Round, Move::Throw, Move::Special}
         };
-        if (Distance < 140) { Controls.Command = Options[Index][std::uniform_int_distribution<int>(0, 5)(Random)]; }
-        else if (Distance < (Index == 0 ? 600 : 230) && Chance(Random) < 0.4f) { Controls.Command = Move::Special; }
+        if (Distance < 140) { Controls.Command = Options[Unit.Style().Archer ? 0 : 1][std::uniform_int_distribution<int>(0, 5)(Random)]; }
+        else if (Distance < (Unit.Style().Archer ? 600 : 230) && Chance(Random) < 0.4f) { Controls.Command = Move::Special; }
     }
     return Controls;
 }
@@ -394,7 +423,7 @@ bool Match::Impact(int Owner, Move Which, const Shot* Projectile)
     return true;
 }
 
-void Match::Tick(Input Controls)
+void Match::Tick(Input Controls, Input Second)
 {
     Contacts.clear();
     if (State == Phase::Intro)
@@ -415,18 +444,21 @@ void Match::Tick(Input Controls)
     if (Freeze > 0)
     {
         if (!Demo && (Controls.Dodge || Controls.Command != Move::None)) { FrozenInput = Controls; }
+        if (Versus && (Second.Dodge || Second.Command != Move::None)) { FrozenSecond = Second; }
         --Freeze;
         return;
     }
     if (!Controls.Dodge && Controls.Command == Move::None &&
         (FrozenInput.Dodge || FrozenInput.Command != Move::None)) { Controls = FrozenInput; }
     FrozenInput = {};
+    if (!Second.Dodge && Second.Command == Move::None && (FrozenSecond.Dodge || FrozenSecond.Command != Move::None)) { Second = FrozenSecond; }
+    FrozenSecond = {};
     ++Ticks;
     if (!Training) { --Timer; }
     for (int Index = 0; Index < 2; ++Index)
     {
-        Input One = Demo || (Index != Human && !Training) ?
-                    Think(Index) : (Index == Human ? Controls : Input{});
+        Input One = Demo || (Index != Human && !Training && !Versus) ?
+                    Think(Index) : (Index == Human ? Controls : Versus ? Second : Input{});
         Units[Index].Tick(Units[1 - Index], Index, One);
     }
 
@@ -444,7 +476,7 @@ void Match::Tick(Input Controls)
     {
         Fighter& Source = Units[Index];
         if (!Source.Active()) { continue; }
-        const Attack& AttackData = Data(Source.Current);
+        const Attack& AttackData = Source.Timing();
         if (AttackData.Reach == 0)
         {
             Source.Spent = true;

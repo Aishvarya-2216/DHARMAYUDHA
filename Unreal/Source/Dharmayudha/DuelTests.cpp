@@ -243,6 +243,28 @@ void VerifyCombat(Reporter& Report)
 template <class Reporter>
 void VerifyThreeMatches(Reporter& Report)
 {
+    for (int A = 0; A < HeroCount; ++A)
+    {
+        for (int B = A + 1; B < HeroCount; ++B)
+        {
+            Match Game;
+            Game.Units[0].Hero = A;
+            Game.Units[1].Hero = B;
+            Game.Versus = true;
+            Game.Start(119);
+            Game.State = Phase::Fight;
+            Game.Tick({0,0,false,Move::Special}, {0,0,false,Move::Special});
+            Report.TestTrue("Both local specials use selected disciplines",
+                Game.Units[0].Current == (Roster[A].Archer ? Move::Agneyastra : Move::Chandrahasa) &&
+                Game.Units[1].Current == (Roster[B].Archer ? Move::Agneyastra : Move::Chandrahasa));
+            Game.Demo = true;
+            Game.Versus = false;
+            Game.Start(900 + A * 6 + B);
+            for (int Tick = 0; Tick < 20000 && Game.State != Phase::Finish; ++Tick) { Game.Tick({}); }
+            Report.TestTrue("Roster match reached victory", Game.State == Phase::Finish && Game.Hits > 0 &&
+                Game.Units[0].Hero == A && Game.Units[1].Hero == B);
+        }
+    }
     for (int Seed : {118, 119, 120})
     {
         Match Game;

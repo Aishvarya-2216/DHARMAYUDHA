@@ -38,6 +38,9 @@ def add_motion():
     # child directions before solving local rotations to retain target proportions.
     data=json.load(open('Build/MeleeMotion.json'))
     ref=data.pop('bind')
+    extra=json.load(open('Build/FabMotion.json'))
+    labels=choices[hero].split()
+    data.update({k:extra[k] for k in labels})
     def point(f,k):
         x,y,z=f[k][:3]
         return Vector((x,z,y))*.01
@@ -63,7 +66,7 @@ def add_motion():
     root=Matrix(world(parents[hip]))
     base=bind['Hips'].translation.y
     for title,frames in data.items():
-        if name=='Rama' and not title.startswith('Protector'):continue
+        if title not in labels and not title.startswith('Protector') and hero!='Ravana':continue
         if 'Zweihander' in title:
             frames=frames[:63]
             title='Zweihander_Cleave'
@@ -84,6 +87,9 @@ def add_motion():
                 if tracks[i] and np.dot(tracks[i][-1],xyz)<0:xyz=[-v for v in xyz]
                 tracks[i].append(xyz)
             target=point(frame,'pelvis')
+            if title in labels:
+                target.x=max(-.08,min(.08,target.x))
+                target.z=max(-.14,min(.14,target.z))
             y=base*target.y/point(ref,'pelvis').y
             floor=min(positions[nodes[side+'ToeBase']].y for side in ('Right','Left'))
             if 'Dodge' not in title or min(point(frame,k).y for k in ('ball_r','ball_l'))<.08:y=.018-floor
@@ -97,7 +103,8 @@ def add_motion():
         channel(hip,'translation',shifts,'VEC3')
         for i in j:
             if 'Visibility' in n[i]['name'] or 'Kodanda_String' in n[i]['name']:
-                channel(i,'scale',[[.0001]*3]*len(frames),'VEC3')
+                visible=title=='Sunshot' and 'Bow_Visibility' in n[i]['name']
+                channel(i,'scale',[[1 if visible else .0001]*3]*len(frames),'VEC3')
         d['animations'].append(anim)
 
 def material(title,color,metal=.0,rough=.55):
@@ -222,12 +229,12 @@ def sculpt():
             tip=base+u*(.148+.028*cos(i*5))+.019*v*(i-3)
             tube(gold,base-u*.09,tip,.005,'Spine2',8)
             surface(red if i%2 else gold,4,2,lambda t,k:(tip-u*(.01+t*.075)+v*((k-.5)*.038*sin(t*pi)**.5),{'Spine2':1}))
-    else:
+    elif hero=='Ravana':
         # Keep the nine original textured heads and their head-joint weights.
         # Stagger two tiers in depth, with a clear lane for the primary face.
         attrs=mesh[1]['attributes']
-        x=read(attrs['POSITION'])
-        normals=read(attrs['NORMAL'])
+        x=read(attrs['POSITION']).copy()
+        normals=read(attrs['NORMAL']).copy()
         slots=[(-1,0),(1,0),(-2,0),(2,0),(-.5,1),(.5,1),(-1.5,1),(1.5,1),(0,2)]
         bounds=[]
         for points,ns,(slot,tier) in zip(np.split(x,9),np.split(normals,9),slots):
@@ -241,8 +248,12 @@ def sculpt():
             points[:]=(points-center)@rotation.T*size+[cx,cy,cz]
             ns[:]=ns@rotation.T
             bounds.append((points.min(0),points.max(0)))
+            label='Crest'+str(len(bounds)-1)
+            secondary_joint(label,'Head',(cx,cy,cz))
+            ids=np.split(read(attrs['JOINTS_0']),9)[len(bounds)-1]
+            ids[:]=j.index(bone(label))
             def local(dx,dy,dz):
-                return (cx+dx*cos(angle)+dz*sin(angle),cy+dy,cz+dz*cos(angle)-dx*sin(angle)),{'Head':1}
+                return (cx+dx*cos(angle)+dz*sin(angle),cy+dy,cz+dz*cos(angle)-dx*sin(angle)),{label:1}
             def collar(t,k):
                 a=tau*k
                 r=.043+.028*(1-t)**2+.004*cos(12*a)
@@ -254,6 +265,8 @@ def sculpt():
                 return local(r*sin(theta),(.047+.046*t+.011*cos(8*theta)*t)*size/.87,.014+r*cos(theta))
             surface(gold,9,48,diadem)
             surface(red,8,12,lambda t,k:local(.012*sin(pi*t)*cos(tau*k),.061+.017*cos(pi*t),.082*size/.87+.01*sin(pi*t)*sin(tau*k)))
+        read(attrs['POSITION'])[:]=x
+        read(attrs['NORMAL'])[:]=normals
         for i,(lo,hi) in enumerate(bounds):
             for other_lo,other_hi in bounds[:i]:
                 assert np.any(hi<other_lo) or np.any(other_hi<lo), 'Secondary head bounds intersect'
@@ -271,6 +284,7 @@ def sculpt():
                 surface(gold,3,84,lambda t,k:mantle(h+.065*t,k,.003))
         # Remove the hidden prototype sword triangles. The gameplay blade is a socket component.
         del mesh[2:]
+    gear(gold,red,cloth,leather)
     for mat,vs in verts.items():
         if not vs:continue
         geo=bpy.data.meshes.new(d['materials'][mat]['name'])
@@ -286,8 +300,13 @@ def sculpt():
             weights.append((list(w.values())+[0]*4)[:4])
         attrs=dict(POSITION=put([v.co[:] for v in geo.vertices],'VEC3'),NORMAL=put([v.normal[:] for v in geo.vertices],'VEC3'),TEXCOORD_0=put([v[2] for v in vs],'VEC2'),JOINTS_0=put(ids,'VEC4',5123),WEIGHTS_0=put(weights,'VEC4'))
         mesh.append(dict(attributes=attrs,material=mat,indices=put([i for tri in geo.loop_triangles for i in tri.vertices],'SCALAR',5125)))
-for name in ['Rama','Ravana']:
+exec(Path('Scripts/Blender/royal_gear.py').read_text(encoding='utf-8-sig'))
+for hero in choices:
+    name='Ravana' if hero in ('Kumbhakarna','Ravana') else 'Rama'
     load(name)
+    n[65]['name']=hero
+    if hero=='Hanuman':
+        del mesh[1:]
     verts={};faces={}
     sculpt()
     if '--check-geometry' in sys.argv:
@@ -299,7 +318,7 @@ for name in ['Rama','Ravana']:
             assert np.allclose(weights.sum(axis=1),1,atol=1e-4) and weights.min()>=0
             assert read(attrs['JOINTS_0']).max()<len(j)
             assert read(primitive['indices']).max()<len(positions)
-        print('Geometry OK',name,sum(len(read(p['attributes']['POSITION'])) for p in mesh),'vertices')
+        print('Geometry OK',hero,sum(len(read(p['attributes']['POSITION'])) for p in mesh),'vertices')
         continue
     # Recenter travelling Mixamo tracks, since Duel owns world-space movement.
     for anim in d['animations']:
@@ -308,8 +327,10 @@ for name in ['Rama','Ravana']:
                 v=read(anim['samplers'][c['sampler']]['output'])
                 v[:,:2]=n[64]['translation'][:2]
     add_motion()
+    sway()
+    print('GENERATED',hero,len(j),len(d['animations']),flush=True)
     b.extend(bytes(-len(b)%4))
     d['buffers'][0]['byteLength']=len(b)
     header=json.dumps(d,separators=(',',':')).encode()
     header+=b' '*(-len(header)%4)
-    Path('Build/'+name+'Royal.glb').write_bytes(struct.pack('<4sIII4s',b'glTF',2,28+len(header)+len(b),len(header),b'JSON')+header+struct.pack('<I4s',len(b),b'BIN\0')+b)
+    Path('Build/'+hero+'Royal.glb').write_bytes(struct.pack('<4sIII4s',b'glTF',2,28+len(header)+len(b),len(header),b'JSON')+header+struct.pack('<I4s',len(b),b'BIN\0')+b)

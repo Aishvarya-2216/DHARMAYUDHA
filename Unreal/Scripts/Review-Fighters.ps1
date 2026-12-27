@@ -1,16 +1,18 @@
-﻿param([ValidateSet("Screens","Measure","Video")] [string] $Mode="Screens",[ValidateRange(0,3)][int] $Quality=2,
-      [ValidateRange(15,60)][int] $Seconds=45)
+﻿param([ValidateSet("Screens","Measure","Video","Tour")] [string] $Mode="Screens",[ValidateRange(0,3)][int] $Quality=2,
+      [ValidateRange(15,60)][int] $Seconds=45,[ValidateRange(-1,5)][int] $Hero=-1)
 $ErrorActionPreference="Stop"
-$exe=Resolve-Path "$PSScriptRoot/../Build/Champions/Windows/Dharmayudha/Binaries/Win64/Dharmayudha-Win64-Shipping.exe"
+$exe=Resolve-Path "$PSScriptRoot/../Build/EpicDuel/Windows/Dharmayudha/Binaries/Win64/Dharmayudha-Win64-Shipping.exe"
 $built=Resolve-Path "$PSScriptRoot/../Binaries/Win64/Dharmayudha-Win64-Shipping.exe"
 if((Get-FileHash $exe).Hash -ne (Get-FileHash $built).Hash){throw "Staged executable differs from latest Shipping build"}
-$run=Get-Date -Format "yyyyMMdd-HHmmss-fff"
+$run=(Get-Date -Format "yyyyMMdd-HHmmss-fff")+"-hero$Hero"
 $results=Join-Path $PSScriptRoot "../Build/FighterEvidence/$Mode-Q$Quality/$run"
 Write-Host "Evidence directory $results"
 New-Item -ItemType Directory -Force -Path $results | Out-Null
 $saved=Join-Path $env:LOCALAPPDATA "Dharmayudha/Saved"
 $flags="-windowed -ForceRes -ResX=1920 -ResY=1080 -unattended -d3d12 -DharmaQuality=$Quality"
-if($Mode -eq "Screens"){ $flags+=" -DharmaCaptureAll -benchmark -fps=30" }
+if($Hero -ge 0 -and $Mode -ne "Tour"){ $flags+=" -DharmaHero=$Hero" }
+if($Mode -eq "Tour"){ $flags+=" -DharmaTour -benchmark -fps=12" }
+elseif($Mode -eq "Screens"){ $flags+=" -DharmaCaptureAll -benchmark -fps=30" }
 else { $flags+=" -DharmaBenchmark" }
 $start=Get-Date
 $p=Start-Process $exe -ArgumentList $flags -PassThru
@@ -51,6 +53,13 @@ if($Mode -eq "Screens"){
 }else{
     $report=Get-Item "$saved/DuelBenchmark.txt"
     if($report.LastWriteTime -lt $start){throw "Stale results"}
+    if($Mode -eq "Tour"){
+        $matches=Select-String -Path $report.FullName -Pattern '^(.+ vs .+) seed='
+        if(($matches|ForEach-Object {$_.Matches[0].Groups[1].Value}|Sort-Object -Unique).Count -ne 15){throw 'Incomplete tour'}
+        # Fixed render delta is used for test throughput. No performance data from this run.
+        $matches.Line|Set-Content "$results/Matchups.txt"
+        return
+    }
     Copy-Item $report.FullName $results
     Get-Content $report.FullName
 }

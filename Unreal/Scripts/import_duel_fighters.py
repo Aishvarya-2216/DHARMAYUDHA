@@ -1,14 +1,14 @@
-﻿"""Import derived GLBs in an isolated folder. Preserve both original assemblies."""
+"""Import derived GLBs in an isolated folder. Preserve both original assemblies."""
 import unreal as ue
 from pathlib import Path
 project=Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir()))
 tools=ue.AssetToolsHelpers.get_asset_tools()
 lib=ue.EditorAssetLibrary
-folder='/Game/Fighters/Royal'
+folder='/Game/Champions'
 edit=ue.MaterialEditingLibrary
 def skin():
-    path=folder+'/M_RamaAzure'
-    m=lib.load_asset(path) if lib.does_asset_exist(path) else tools.create_asset('M_RamaAzure',folder,ue.Material,ue.MaterialFactoryNew())
+    path=folder+'/M_'+name+'Skin'
+    m=lib.load_asset(path) if lib.does_asset_exist(path) else tools.create_asset('M_'+name+'Skin',folder,ue.Material,ue.MaterialFactoryNew())
     maps='/Game/Fighters/Rama/Rama/Textures/'
     surface=maps+'Rama_Surface_MetallicRoughness'
     if not lib.does_asset_exist(surface):
@@ -37,8 +37,9 @@ def skin():
     inp.set_editor_property('input_name','Albedo')
     tint.set_editor_property('inputs',[inp])
     tint.set_editor_property('output_type',ue.CustomMaterialOutputType.CMOT_FLOAT3)
+    tone={'Rama':'.46,.84,1.32','Meghnad':'.99,.61,.49','Hanuman':'1.52,.66,.37','Lakshmana':'1.45,.86,.52'}[name]
     tint.set_editor_property('code','''float mask=smoothstep(-.035,.025,Albedo.b-Albedo.r)*smoothstep(.025,.105,Albedo.g);
-return lerp(Albedo,saturate(Albedo*float3(.46,.84,1.32)),mask);''')
+return lerp(Albedo,saturate(Albedo*float3(TONE)),mask);'''.replace('TONE',tone))
     assert edit.connect_material_expressions(base,'RGB',tint,'Albedo')
     assert edit.connect_material_property(tint,'',ue.MaterialProperty.MP_BASE_COLOR)
     assert edit.connect_material_property(detail,'RGB',ue.MaterialProperty.MP_NORMAL)
@@ -46,7 +47,7 @@ return lerp(Albedo,saturate(Albedo*float3(.46,.84,1.32)),mask);''')
     assert lib.save_loaded_asset(m,False)
     return m
 
-for name in ['Rama','Ravana']:
+for name in ['Rama','Ravana','Hanuman','Kumbhakarna','Lakshmana','Meghnad']:
     task=ue.AssetImportTask()
     task.filename=str(project/'Build'/(name+'Royal.glb'))
     task.destination_path=folder
@@ -58,8 +59,8 @@ for name in ['Rama','Ravana']:
     for obj in imported:
         if isinstance(obj,ue.SkeletalMesh):
             slots=list(obj.get_editor_property('materials'))
-            ue.log('DUEL MESH '+obj.get_path_name()+' '+str([str(x.material_slot_name) for x in slots]))
-            if name=='Rama':
+            ue.log_warning('DUEL MESH '+obj.get_path_name()+' '+str([str(x.material_slot_name) for x in slots]))
+            if name not in ('Ravana','Kumbhakarna'):
                 for slot in slots:
                     if str(slot.material_slot_name)=='initialShadingGroup':slot.material_interface=ue.load_asset('/Game/Fighters/Rama/KodandaFinish/M_Kodanda_Gold')
                     if str(slot.material_slot_name)=='Rama_Physically_Based_Surface':slot.material_interface=skin()

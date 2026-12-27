@@ -468,13 +468,29 @@ void ALankaMode::UpdateEffects(float DeltaSeconds)
     for (int32 Index = 0; Index < 2; ++Index)
     {
         const Fighter& Unit = Battle.Units[Index];
-        const Attack& AttackData = Data(Unit.Current);
+        const Attack& AttackData = Unit.Timing();
         if (Unit.Current == Move::Brahmastra && Unit.Frame <= AttackData.Startup)
         {
             const float Charge = FMath::Clamp(Unit.Frame / static_cast<float>(AttackData.Startup), 0.0f, 1.0f);
             const FName Bow(TEXT("Kodanda_Bow_Socket"));
-            const FVector Hand = Rig[0]->DoesSocketExist(Bow) ? Rig[0]->GetSocketLocation(Bow) :
+            const FVector Hand = Rig[Index]->DoesSocketExist(Bow) ? Rig[Index]->GetSocketLocation(Bow) :
                 FVector(Unit.Position.X + Unit.Facing * 93.0, Unit.Position.Y, Unit.Position.Z + 147.0);
+            if (Unit.Hero == Meghnad || Unit.Hero == Lakshmana)
+            {
+                const bool Serpent = Unit.Hero == Meghnad;
+                for (int S = -1; S <= 1; S+=2)
+                {
+                    FVector Last = Hand;
+                    for (int T=1; T<=32; ++T)
+                    {
+                        const float U=T/32.f;
+                        const float Theta=U*12.f+Time*7.f;
+                        const FVector P=Hand+FVector(-U*Unit.Facing*130, S*FMath::Sin(Theta)*U*36., S*FMath::Cos(Theta)*U*60.);
+                        Beam(Serpent ? Fire.Get() : Water.Get(),Last,P,.016f*Charge);
+                        Last=P;
+                    }
+                }
+            }
             // Tapered solar arcs sit behind the archer, clear of the bowstring.
             const FVector Halo(Unit.Position.X - Unit.Facing * 12, Unit.Position.Y + 42, Unit.Position.Z + 137);
             for (int32 Layer = 0; Layer < 3; ++Layer)
@@ -510,14 +526,21 @@ void ALankaMode::UpdateEffects(float DeltaSeconds)
         if (Unit.Current == Move::Nightfall && Unit.Frame <= AttackData.Startup)
         {
             const float Charge = FMath::Clamp(Unit.Frame / static_cast<float>(AttackData.Startup), 0.0f, 1.0f);
-            const FVector Hand = Sword ? Sword->GetComponentLocation() : Rig[1]->GetComponentLocation() + FVector(0,0,150);
+            const FVector Hand = Sword && Unit.Hero == Ravana ? Sword->GetComponentLocation() : Rig[Index]->GetSocketLocation(TEXT("mixamorig_RightHand"));
             for (int32 Mote = 0; Mote < 26; ++Mote)
             {
                 const float Angle = -Time * 5.0f + Mote * (2.0f * PI / 26.0f);
                 const double Radius = 60.0 + 40.0 * FMath::Sin(Mote * 2.1f);
                 const double Rise = FMath::Fmod(Time * 90.0 + Mote * 17.0, 200.0);
                 const FVector P(Unit.Position.X + FMath::Cos(Angle) * Radius, Unit.Position.Y + FMath::Sin(Angle) * Radius * 0.7, 8.0 + Rise);
-                // Fine embers spiralling up around Ravana; kept thin so they read as motes, not pillars.
+                if (Unit.Hero == Hanuman || Unit.Hero == Kumbhakarna)
+            {
+                for (int I=0; I<3; ++I)
+                {
+                    ShockFront(Unit.Hero == Hanuman ? Ring.Get() : Fire.Get(),FVector(Unit.Position.X,Unit.Position.Y,5+I*8), 55+I*42+Charge*60,.018f,Time);
+                }
+            }
+            // Fine embers spiralling up around Ravana; kept thin so they read as motes, not pillars.
                 const float Width = (0.005f + 0.007f * Charge) * (Mote % 3 == 0 ? 1.0f : 0.7f);
                 Beam(Mote % 4 == 0 ? Core.Get() : Sparks.Get(), P, P + FVector(0, 0, 9.0 + 16.0 * Charge), Width);
             }
@@ -531,7 +554,7 @@ void ALankaMode::UpdateEffects(float DeltaSeconds)
 
     // Use the socket component's evaluated edge, not a screen-space parabola.
     // Distance sampling keeps trail length independent of the render rate.
-    const Fighter& Boss = Battle.Units[1];
+    const Fighter& Boss = Battle.Units[Battle.Units[0].Hero == Ravana ? 0 : 1];
     const Attack& Swing = Boss.Timing();
     if (Battle.State != Phase::Fight || Boss.Current < Move::Chandrahasa || !Sword)
     {

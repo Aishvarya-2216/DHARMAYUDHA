@@ -33,6 +33,7 @@ public:
     bool IsPreparingStage() const { return ReadyFrames < 5; }
     bool IsPortrait() const { return CaptureAll && CaptureStep >= 4 && CaptureStep <= 8; }
     Duel::Match Battle;
+    int32 PickSlot = 0;
     int32 Cursor = 0, Quality = 1, Seed = 118, Rebinding = INDEX_NONE;
     FString Feedback;
     float FlashSeconds = 0;
@@ -47,6 +48,12 @@ private:
     void Navigate(Duel::Phase Phase);
     void CreateStage();
     void CreateFighters();
+    void SelectHero(int32 Slot, int32 Hero);
+    void LoadPair(int32 First, int32 Second);
+    Duel::Input PendingSecond;
+    int32 Loaded[2] = {-1,-1};
+    bool Tour = false;
+    int32 Showcase = -1;
     void Present(float DeltaSeconds);
     void StepSimulation();
     void Impact(const Duel::Contact& Event);
