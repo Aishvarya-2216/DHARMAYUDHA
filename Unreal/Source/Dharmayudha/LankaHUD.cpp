@@ -301,6 +301,12 @@ void ALankaHUD::DrawHUD()
         else
         {
             Draw.Title(TEXT("CHOOSE YOUR WARRIOR"), 960, 34, 76, Paper, true);
+            if (!MatchState.Training)
+            {
+                const TCHAR* Levels[] = {TEXT("APPRENTICE"), TEXT("WARRIOR"), TEXT("EXPERT")};
+                Draw.Title(FString::Printf(TEXT("CPU   /   %s"), Levels[MatchState.Difficulty]), 960, 852, 30, BrightGold, true);
+                Draw.Text(TEXT("TAB / Y    Change difficulty"), 960, 903, .82f, Paper, true);
+            }
             Draw.Rule(660, 122, 600);
             for (int32 Index = 0; Index < 2; ++Index)
             {
@@ -476,6 +482,15 @@ void ALankaHUD::DrawHUD()
 
     if (MatchState.Training && State == Phase::Fight)
     {
+        const auto& Unit = MatchState.Units[MatchState.Human];
+        if (Unit.Current != Duel::Move::None)
+        {
+            const auto& Timing = Unit.Timing();
+            const auto Line = FString::Printf(TEXT("%s     FRAME %d     START %d     ACTIVE %d     RECOVERY %d     STOP %d"),
+                UTF8_TO_TCHAR(Timing.Name), Unit.Frame, Timing.Startup, Timing.Active, Timing.Recovery, MatchState.Freeze);
+            Draw.Rect(492, 914, 936, 53, FLinearColor(.012,.008,.018,.82));
+            Draw.Text(Line, 960, 930, .84f, Unit.Active() ? BrightGold : Paper, true);
+        }
         Draw.Text(TEXT("U / I  Punch     J / K  Kick     H  Throw     L  Special     SPACE  Jump     ESC  Pause"),
                   960, 1012, 0.82f, FLinearColor(1, 0.94, 0.82, 0.85), true);
     }

@@ -103,6 +103,7 @@ struct Match
           Ticks = 0, Hits = 0, ShotsFired = 0;
     Input FrozenInput{};
     bool Training = false, Demo = false;
+    int Difficulty = 1;
     std::mt19937 Random{118};
 
     void Menu();

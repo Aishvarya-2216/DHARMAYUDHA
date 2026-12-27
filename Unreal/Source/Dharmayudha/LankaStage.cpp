@@ -106,6 +106,32 @@ void ALankaMode::CreateStage()
         }
     }
     Place(Inlay, FVector::ZeroVector, FVector::OneVector);
+    // A recessed colonnade frames the original processional stair and keeps the
+    // centre of the terrace unobstructed at the widest fighting camera angle.
+    auto Colonnade = [&](const TCHAR* Name, int32 Bays, double Offset, double Step, double Depth, double Height)
+    {
+        const FString Path = FString::Printf(TEXT("/Game/Lanka/Production/%s/StaticMeshes/%s.%s"), Name, Name, Name);
+        UStaticMesh* Asset = LoadObject<UStaticMesh>(nullptr, *Path);
+        if (!Asset) { return; }
+        auto* Module = NewObject<UInstancedStaticMeshComponent>(Architecture, FName(Name));
+        Module->SetStaticMesh(Asset);
+        Module->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Module->SetMobility(EComponentMobility::Static);
+        Module->SetCastShadow(false);
+        Module->RegisterComponent();
+        const FBox Bounds = Asset->GetBoundingBox();
+        const double Scale = Height / FMath::Max(1., Bounds.GetSize().Z);
+        for (int32 Side : {-1, 1})
+        {
+            for (int32 Bay = 0; Bay < Bays; ++Bay)
+            {
+                Place(Module, FVector(Side * (Offset + Step * Bay), Depth, -Bounds.Min.Z * Scale), FVector(Scale), 180);
+            }
+        }
+    };
+    Colonnade(TEXT("Gaja"), 2, 520, 510, 486, 455);
+    Colonnade(TEXT("Vimana"), 2, 775, 510, 560, 412);
+    Colonnade(TEXT("Jali"), 4, 641, 255, 466, 136);
     for (int32 Bay = -11; Bay <= 11; ++Bay)
     {
         if (FMath::Abs(Bay) < 4) { continue; }
@@ -268,6 +294,9 @@ void ALankaMode::CreateStage()
         Effect->SetReceivesDecals(false);
     }
     Dust = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/Lanka/Effects/ImpactDust.ImpactDust"));
+    BladeImpact = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/Lanka/Production/BladeImpact.BladeImpact"));
+    CourtImpact = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/Lanka/Production/CourtImpact.CourtImpact"));
+    AstraImpact = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/Lanka/Production/AstraImpact.AstraImpact"));
 }
 
 void ALankaMode::UpdateMatte(float Fov)
@@ -291,7 +320,7 @@ void ALankaMode::Impact(const Contact& Event)
     const bool Parried = Event.Outcome == Result::Parry;
     const bool Heavy = Data(Event.Which).Damage >= 18 && !Guarded && !Parried;
     const bool Ultimate = IsUltimate(Event.Which);
-    Shake = Ultimate ? 16.0f : (Parried ? 9.0f : (Heavy ? 10.0f : 3.5f));
+    Shake = Ultimate ? 9.0f : (Parried ? 4.5f : (Heavy ? 5.0f : 1.75f));
     FlashSeconds = 0.5f;
     switch (Event.Outcome)
     {
@@ -306,6 +335,20 @@ void ALankaMode::Impact(const Contact& Event)
         break;
     }
     const FVector At(Event.Position.X, Event.Position.Y, Event.Position.Z);
+    if (Quality >= 2)
+    {
+        auto Burst = [&](UNiagaraSystem* FX, FVector Location, double Size)
+        {
+            if (FX) { UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, FX, Location,
+                FRotator::ZeroRotator, FVector(Size), true, true, ENCPoolMethod::AutoRelease); }
+        };
+        if (Parried || Event.Which == Move::Chandrahasa) { Burst(BladeImpact, At, .38); }
+        if (!Guarded && !Parried && (Ultimate || Event.Which == Move::Quake || Event.Outcome == Result::Wall))
+        {
+            Burst(CourtImpact, FVector(At.X, At.Y + 18., 3.), Ultimate ? .50 : .28);
+        }
+        if (Ultimate && !Guarded && !Parried) { Burst(AstraImpact, At, .68); }
+    }
     if (Dust && Quality > 0 && (Heavy || Data(Event.Which).Level == Height::Low))
     {
         UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Dust,
@@ -554,6 +597,6 @@ void ALankaMode::UpdateEffects(float DeltaSeconds)
     if (FlashLight)
     {
         FlashPower = FMath::FInterpTo(FlashPower, 0.0f, Dt, 7.0f);
-        CastChecked<UPointLightComponent>(FlashLight->GetLightComponent())->SetIntensity(FlashPower * 0.32f);
+        CastChecked<UPointLightComponent>(FlashLight->GetLightComponent())->SetIntensity(FlashPower * 0.15f);
     }
 }

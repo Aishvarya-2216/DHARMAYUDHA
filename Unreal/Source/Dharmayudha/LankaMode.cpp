@@ -153,6 +153,8 @@ void ALankaMode::BeginPlay()
         }
     }
     GConfig->GetInt(SettingsSection, TEXT("Quality"), Quality, GGameUserSettingsIni);
+    GConfig->GetInt(SettingsSection, TEXT("Difficulty"), Battle.Difficulty, GGameUserSettingsIni);
+    Battle.Difficulty = FMath::Clamp(Battle.Difficulty, 0, 2);
     FParse::Value(FCommandLine::Get(), TEXT("-DharmaQuality="), Quality);
     SetQuality(Quality, false);
     Camera = GetWorld()->SpawnActor<ACameraActor>();
@@ -183,6 +185,7 @@ void ALankaMode::BeginPlay()
     if (APlayerController* Player = GetWorld()->GetFirstPlayerController()) { Player->SetViewTarget(Camera); }
 
     Benchmark = FParse::Param(FCommandLine::Get(), TEXT("DharmaBenchmark"));
+    if (Benchmark) { Battle.Difficulty = 1; }
     Capture = FParse::Param(FCommandLine::Get(), TEXT("DharmaCapture"));
     CaptureAll = FParse::Param(FCommandLine::Get(), TEXT("DharmaCaptureAll"));
     if (CaptureAll) { Battle.Menu(); CaptureStep = 0; CaptureHold = 60; }
@@ -729,6 +732,14 @@ bool ALankaMode::OnPress(FKey Key)
         return true;
     }
     if (Key == EKeys::F11) { ApplyFullscreen(); return true; }
+    if (Battle.State == Phase::Select && !Battle.Training &&
+        (Key == EKeys::Tab || Key == EKeys::Gamepad_FaceButton_Top))
+    {
+        Battle.Difficulty = (Battle.Difficulty + 1) % 3;
+        GConfig->SetInt(SettingsSection, TEXT("Difficulty"), Battle.Difficulty, GGameUserSettingsIni);
+        GConfig->Flush(false, GGameUserSettingsIni);
+        return true;
+    }
     const auto Bound = [&](int32 Index) { return Key == Keyboard[Index] || Key == Gamepad[Index]; };
     const Phase Current = Battle.State;
     if (Bound(Pause) || (Current != Phase::Fight && (Key == EKeys::Escape || Key == EKeys::Gamepad_FaceButton_Right)))

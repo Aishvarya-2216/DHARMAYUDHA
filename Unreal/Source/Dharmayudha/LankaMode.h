@@ -95,6 +95,12 @@ private:
     UPROPERTY()
     TObjectPtr<UNiagaraSystem> Dust;
     UPROPERTY()
+    TObjectPtr<UNiagaraSystem> BladeImpact;
+    UPROPERTY()
+    TObjectPtr<UNiagaraSystem> CourtImpact;
+    UPROPERTY()
+    TObjectPtr<UNiagaraSystem> AstraImpact;
+    UPROPERTY()
     TObjectPtr<ULevelSequencePlayer> UltimateSequence;
     struct Particle { FVector Position, Velocity; float Age, Life, Size; int32 Kind; };
     struct Shockwave { FVector Position; float Age, Life, Radius; int32 Kind; };

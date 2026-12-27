@@ -320,9 +320,22 @@ Input Match::Think(int Index)
     const double Distance = std::abs(Unit.Position.X - Other.Position.X);
     const double Depth = Other.Position.Y - Unit.Position.Y;
     Input Controls;
+    const bool Apprentice = Difficulty == 0;
+    const bool Expert = Difficulty == 2;
+    if (Expert && Unit.Current == Move::Chandrahasa && Unit.Confirmed && !Unit.Followup &&
+        Unit.Frame == Unit.Timing().Startup + Unit.Timing().Active - 1 && Distance < 306)
+    {
+        Controls.Command = Move::Special;
+        return Controls;
+    }
     Controls.Step = std::abs(Depth) > 19 ? static_cast<int>(Sign(Depth)) : 0;
     Controls.Walk = Distance > 106 ? Unit.Facing : 0;
-    if (Other.Current != Move::None && Distance < 230 && (Ticks / 18 + Index) % 3 == 0) { Controls.Walk = -Unit.Facing; }
+    if (Other.Current != Move::None && Distance < 230 && !Apprentice &&
+        ((Ticks / 18 + Index) % 3 == 0 || (Expert && Other.Frame >= 7 && Other.Frame < Other.Timing().Startup)))
+    {
+        Controls.Walk = -Unit.Facing;
+        if (Expert) { Controls.Crouch = Other.Timing().Level == Height::Low; }
+    }
     // The archer creates firing space before spending meter on a bow special.
     if (Index == 0 && Unit.Meter >= 60 && Distance < 300 && (Ticks / 30) % 2 == 1 && Chance(Random) < 0.3f)
     {
@@ -336,14 +349,15 @@ Input Match::Think(int Index)
             if (Projectile.Owner != Index &&
                 std::abs(Projectile.Tip.X - Unit.Position.X) < 240 &&
                 (Unit.Position.X - Projectile.Tip.X) * Projectile.Direction > 0 &&
-                Chance(Random) < 0.35f)
+                Chance(Random) < (Expert ? 0.58f : Apprentice ? 0.09f : 0.35f))
             {
                 Controls.Dodge = true;
                 break;
             }
         }
     }
-    if (Ticks % 9 == Index && !Unit.Stun && Unit.Current == Move::None && Chance(Random) < 0.52f)
+    if (Ticks % (Expert ? 7 : Apprentice ? 16 : 9) == Index && !Unit.Stun &&
+        Unit.Current == Move::None && Chance(Random) < (Expert ? .62f : Apprentice ? .4f : .52f))
     {
         // Rama never draws his bow point-blank (long startups get interrupted); Ravana's
         // sword specials keep melee range in the mix.

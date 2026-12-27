@@ -212,13 +212,31 @@ void VerifyCombat(Reporter& Report)
     B.Frame = 33;
     B.Tick(A,1,{0,0,false,Move::Special});
     Report.TestTrue("Late follow-up input cannot interrupt recovery", !B.Followup && B.Frame == 34);
-    for (Move Strike : {Move::Jab, Move::Kick, Move::Round, Move::Quake, Move::Nightfall})
+    for (Duel::Move Strike : {Move::Jab, Move::Kick, Move::Round, Move::Quake, Move::Nightfall})
     {
         Game.Round();
         Game.Impact(0, Strike);
         const int Expected = Strike == Move::Jab ? 3 : Strike == Move::Kick ? 4 :
             Strike == Move::Round ? 5 : Strike == Move::Quake ? 6 : 9;
         Report.TestEqual("Hit-stop scales with strike strength", Game.Freeze, Expected);
+    }
+    Game.Round();
+    B.Current = Move::Chandrahasa;
+    B.Frame = B.Timing().Startup + B.Timing().Active - 1;
+    B.Confirmed = B.Spent = true;
+    B.Position.X = A.Position.X + 190;
+    Game.Difficulty = 2;
+    Report.TestTrue("Expert confirms second slash", Game.Think(1).Command == Move::Special);
+    B.Confirmed = false;
+    Report.TestTrue("Expert respects blocked sword", Game.Think(1).Command == Move::None);
+    for (int Level : {0, 2})
+    {
+        Match Trial;
+        Trial.Difficulty = Level;
+        Trial.Demo = true;
+        Trial.Start(119);
+        for (int Tick = 0; Tick < 20000 && Trial.State != Phase::Finish; ++Tick) { Trial.Tick({}); }
+        Report.TestTrue("Difficulty completes a match", Trial.State == Phase::Finish && Trial.Hits > 0);
     }
 }
 
