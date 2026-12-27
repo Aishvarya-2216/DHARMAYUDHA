@@ -11,7 +11,7 @@ class UDuelAnimation : public UAnimInstance
     GENERATED_BODY()
 
 public:
-    void Drive(UAnimSequence* Clip, float Progress, bool Looping, bool Advance, bool Grounded, float Rate = 1);
+    void Drive(UAnimSequence* Clip, float Progress, bool Looping, bool Advance, bool Grounded, float Rate = 1, UAnimSequence* Base = nullptr);
 
 protected:
     virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
@@ -23,6 +23,8 @@ private:
     TObjectPtr<UAnimSequence> Current;
     UPROPERTY(Transient)
     TObjectPtr<UAnimSequence> Previous;
+    UPROPERTY(Transient)
+    TObjectPtr<UAnimSequence> BasePose;
     float ExplicitTime = -1, Rate = 1;
     bool Loop = false, Running = true, PlantFeet = false;
 };

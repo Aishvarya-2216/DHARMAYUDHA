@@ -1,4 +1,6 @@
 #include "LankaMode.h"
+#include "Sound/SoundBase.h"
+#include "Kismet/GameplayStatics.h"
 
 #include "Animation/AnimSequence.h"
 #include "DuelAnimation.h"
@@ -192,6 +194,12 @@ void ALankaMode::BeginPlay()
     Camera = GetWorld()->SpawnActor<ACameraActor>();
     Camera->GetCameraComponent()->SetFieldOfView(52);
     CreateStage();
+    const TCHAR* Cues[]={TEXT("Blow"),TEXT("Blade"),TEXT("Break"),TEXT("Draw"),TEXT("Gale"),TEXT("Step")};
+    for (int32 I=0; I<6; ++I)
+    {
+        const FString Path=FString::Printf(TEXT("/Game/Lanka/Foley/MS_%s.MS_%s"),Cues[I],Cues[I]);
+        Foley[I]=LoadObject<USoundBase>(nullptr,*Path);
+    }
     Tour = FParse::Param(FCommandLine::Get(), TEXT("DharmaTour"));
     FParse::Value(FCommandLine::Get(), TEXT("-DharmaHero="), Showcase);
     if (Showcase >= 0 && Showcase < HeroCount) { LoadPair(Showcase, Showcase == Ravana ? Rama : Ravana); }
@@ -211,7 +219,7 @@ void ALankaMode::BeginPlay()
         if (UGameUserSettings* Settings = GEngine->GetGameUserSettings())
         {
             Settings->SetVSyncEnabled(false);
-            Settings->SetFrameRateLimit(0);
+            Settings->SetFrameRateLimit(FParse::Param(FCommandLine::Get(), TEXT("DharmaCap60")) ? 60.f : 0.f);
             Settings->ApplyNonResolutionSettings();
         }
         UE_LOG(LogTemp, Display, TEXT("DHARMA GPU: %s"), *GRHIAdapterName);
@@ -257,6 +265,43 @@ void ALankaMode::CreateFighters()
         Loaded[Index] = Hero;
         const bool PreviewMetaHumans = RequestPreview && Hero <= Ravana;
         const FString Name = UTF8_TO_TCHAR(Roster[Hero].Name);
+        if (!RequestPreview && !FParse::Param(FCommandLine::Get(), TEXT("DharmaRoyal")))
+        {
+            static const TCHAR* NativeNames[] = {TEXT("Greystone"), TEXT("Kwang"), TEXT("SunWukong"),
+                TEXT("Steel"), TEXT("FengMao"), TEXT("Gideon")};
+            const FString Base = FString::Printf(TEXT("/Game/NativeRoster/%s/"), NativeNames[Hero]);
+            auto* Asset = LoadObject<USkeletalMesh>(nullptr, *(Base + TEXT("Body.Body")));
+            auto& Library = Index == 0 ? RamaClips : RavanaClips;
+            Library.Reset();
+            static const TCHAR* Labels[] = {TEXT("Ready"), TEXT("Advance"), TEXT("Retreat"), TEXT("Leap"),
+                TEXT("Hurt"), TEXT("Fall"), TEXT("Quick"), TEXT("Heavy"), TEXT("Hook"), TEXT("Sweep"), TEXT("Special"), TEXT("Ultimate")};
+            for (const TCHAR* Label : Labels)
+            {
+                auto* Sequence = LoadObject<UAnimSequence>(nullptr, *(Base + Label + TEXT(".") + Label));
+                if (Asset && Sequence && Sequence->GetSkeleton() == Asset->GetSkeleton())
+                {
+                    Library.Add(FName(Label), Sequence);
+                }
+            }
+            if (Asset && Library.Num() == UE_ARRAY_COUNT(Labels))
+            {
+                auto* NativeActor = GetWorld()->SpawnActor<AActor>();
+                auto* NativeBody = NewObject<USkeletalMeshComponent>(NativeActor,TEXT("NativeFighter"));
+                NativeActor->SetRootComponent(NativeBody);
+                NativeBody->SetSkeletalMeshAsset(Asset);
+                NativeBody->RegisterComponent();
+                NativeActor->SetActorEnableCollision(false);
+                NativeBody->SetAnimInstanceClass(UDuelAnimation::StaticClass());
+                NativeBody->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+                NativeBody->AddTickPrerequisiteActor(this);
+                Rig[Index] = NativeBody;
+                if (auto* Targeting = GetWorld()->GetSubsystem<UMCS_TargetingSubsystem>())
+                {
+                    Targeting->RegisterTarget(NativeActor);
+                }
+                continue;
+            }
+        }
         const FString Prefix = PreviewMetaHumans ? Name : Name + TEXT("Royal");
         const FString Path = PreviewMetaHumans ?
             FString::Printf(TEXT("/Game/Fighters/%s/%s/SkeletalMeshes/"), *Name, *Name) :
@@ -428,7 +473,7 @@ void ALankaMode::Tick(float DeltaSeconds)
         Present(0.f);
         return;
     }
-    if (!CaptureAll || Benchmark) { Accumulator += FMath::Min(static_cast<double>(DeltaSeconds), 0.15); }
+    if (!CaptureAll || Benchmark) { Accumulator += Tour ? 5*FixedStep : FMath::Min(static_cast<double>(DeltaSeconds), 0.15); }
     while ((!CaptureAll || Benchmark) && Accumulator >= FixedStep)
     {
         Accumulator -= FixedStep;
@@ -492,6 +537,11 @@ void ALankaMode::Tick(float DeltaSeconds)
     if (Benchmark) { RecordFrame(DeltaSeconds); }
 }
 
+void ALankaMode::Sound(int32 Cue, FVector At, float Gain, float Pitch)
+{
+    if (Foley[Cue] && !CaptureAll) { UGameplayStatics::PlaySoundAtLocation(this,Foley[Cue],At,Gain,Pitch); }
+}
+
 void ALankaMode::StepSimulation()
 {
     const Phase Previous = Battle.State;
@@ -514,11 +564,31 @@ void ALankaMode::StepSimulation()
             PendingSecond.Crouch = Pad->IsInputKeyDown(Gamepad[Crouch]);
         }
     }
+    const int Before = Battle.Ticks;
     Battle.Tick(Controls, PendingSecond);
+    if (Before != Battle.Ticks && Battle.State == Phase::Fight)
+    {
+        for (const auto& Unit : Battle.Units)
+        {
+            const FVector At(Unit.Position.X, Unit.Position.Y, Unit.Position.Z);
+            const float Pitch = 1.f / float(Unit.Style().Scale);
+            if (Unit.Walk && Unit.Current == Move::None && !Unit.Stun && !Unit.Dodge && !Unit.Position.Z &&
+                (Battle.Ticks % (Unit.Hero == Kumbhakarna ? 21 : 16)) == 0) { Sound(5,At,.25f,Pitch); }
+            if (Unit.Current != Move::None && Unit.Frame == 1 && Unit.Timing().Reach == 0) { Sound(3,At,.55f,Pitch); }
+            if (Unit.Current != Move::None && Unit.Frame == Unit.Timing().Startup - 3)
+            {
+                Sound(4,At,IsUltimate(Unit.Current) ? .8f : .35f,Pitch);
+            }
+        }
+    }
     PendingSecond = {};
     for (const Contact& Event : Battle.Contacts)
     {
         Impact(Event);
+        const bool Metal=Event.Outcome==Result::Parry || Event.Outcome==Result::Guard || Event.Which==Move::Chandrahasa;
+        Sound(IsUltimate(Event.Which) ? 2 : Metal ? 1 : 0,
+            FVector(Event.Position.X,Event.Position.Y,Event.Position.Z),.82f,
+            .91f + .036f * (Battle.Hits % 5));
 #if ENABLE_DRAW_DEBUG && !UE_BUILD_SHIPPING
         if (FParse::Param(FCommandLine::Get(), TEXT("DharmaContact")))
         {
@@ -540,6 +610,7 @@ void ALankaMode::StepSimulation()
             Seed, Battle.Units[0].Wins, Battle.Units[1].Wins, Battle.Ticks, Battle.Hits, Battle.ShotsFired);
         UE_LOG(LogTemp, Display, TEXT("DHARMA MATCH %d seed=%d Rama=%d Ravana=%d ticks=%d contacts=%d shots=%d"),
                Matches, Seed, Battle.Units[0].Wins, Battle.Units[1].Wins, Battle.Ticks, Battle.Hits, Battle.ShotsFired);
+        if (Tour) { FFileHelper::SaveStringToFile(BenchmarkReport,*FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("TourProgress.txt"))); }
         if (Matches == (Tour ? 15 : 3)) { FinishBenchmark(); }
         else if (Tour)
         {
@@ -559,7 +630,7 @@ void ALankaMode::Present(float DeltaSeconds)
     for (int32 Index = 0; Index < 2; ++Index)
     {
         const Fighter& Unit = Battle.Units[Index];
-        const FVector Position = Battle.State == Phase::Select ? FVector(Index == 0 ? 190 : -190,0,0) : Menu ? FVector(Index == 0 ? -260 : -135, Index == 0 ? 40 : -20, 0) : FVector(Unit.Position.X, Unit.Position.Y, Unit.Position.Z);
+        const FVector Position = Battle.State == Phase::Select ? FVector(Index == 0 ? 135 : -135,0,0) : Menu ? FVector(Index == 0 ? -260 : -135, Index == 0 ? 40 : -20, 0) : FVector(Unit.Position.X, Unit.Position.Y, Unit.Position.Z);
         // Interchange maps the source +Z forward direction to the skeletal mesh's +Y.
         const bool Ready = Unit.Current == Move::None && !Unit.Walk && !Unit.Stun && !Unit.Dodge;
         const float DesiredYaw = Battle.State == Phase::Select ? (Index ? -145.f : 145.f) : -Unit.Facing * (Menu ? 145.f : (Ready && !UseCaptureCamera ? 106.f : 90.f));
@@ -570,7 +641,47 @@ void ALankaMode::Present(float DeltaSeconds)
         bool Loop;
         auto& Clips = Index == 0 ? RamaClips : RavanaClips;
         FName ClipName(*Pose(Battle, Index, Progress, Loop, Clips.Contains(TEXT("Protector_Hit_F"))));
-        if (IsPortrait() && Index == 0 && Unit.Style().Archer)
+        if (Clips.Contains(TEXT("Ready")))
+        {
+            ClipName = TEXT("Ready");
+            Loop = true;
+            Progress = -1.f;
+            if (Battle.State == Phase::RoundEnd || Battle.State == Phase::Finish)
+            {
+                if (Index != Battle.Winner) { ClipName = TEXT("Fall"); Loop = false; }
+            }
+            else if (!Menu)
+            {
+                Loop = false;
+                if (Unit.Stun || Unit.Block)
+                {
+                    ClipName = Unit.Down ? TEXT("Fall") : TEXT("Hurt");
+                    Progress = Unit.Stun ? FMath::Clamp(1.f - float(Unit.Stun)/FMath::Max(1,Unit.StunDuration),0.f,.96f) : .16f;
+                }
+                else if (Unit.Current != Move::None)
+                {
+                    const auto& Data = Unit.Timing();
+                    const float Strike = IsUltimate(Unit.Current) ? .6f : .36f;
+                    Progress = Unit.Frame <= Data.Startup ? Strike*Unit.Frame/FMath::Max(1,Data.Startup) :
+                        Strike+(1-Strike)*(Unit.Frame-Data.Startup)/FMath::Max(1,Data.Active+Data.Recovery);
+                    switch (Unit.Current)
+                    {
+                    case Move::Jab: ClipName = TEXT("Quick"); break;
+                    case Move::Cross: case Move::Launch: ClipName = TEXT("Heavy"); break;
+                    case Move::Hook: case Move::Kick: ClipName = TEXT("Hook"); break;
+                    case Move::Round: case Move::Sweep: ClipName = TEXT("Sweep"); break;
+                    default: ClipName = IsUltimate(Unit.Current) ? TEXT("Ultimate") : TEXT("Special"); break;
+                    }
+                }
+                else if (Unit.Position.Z > .1) { ClipName = TEXT("Leap"); Progress = .5f; }
+                else
+                {
+                    Loop = true;
+                    if (Unit.Dodge || Unit.Walk) { ClipName = Unit.Walk == Unit.Facing ? TEXT("Advance") : TEXT("Retreat"); }
+                }
+            }
+        }
+        else if (IsPortrait() && Index == 0 && Unit.Style().Archer)
         {
             ClipName = TEXT("Standing_Draw_Arrow");
             Progress = 0.91f;
@@ -583,7 +694,7 @@ void ALankaMode::Present(float DeltaSeconds)
                 const bool Run = Progress < 0 && !Battle.Freeze && Battle.State != Phase::Pause;
                 const bool Grounded = Unit.Position.Z < 0.1 && !Unit.Down && !Unit.Dodge;
                 const float Rate = Unit.Walk && !Unit.Guard ? (Index == 0 ? 1.08f : 0.94f) : 1.0f;
-                Player->Drive(Clip->Get(), Progress, Loop, Run, Grounded, Rate);
+                Player->Drive(Clip->Get(), Progress, Loop, Run, Grounded, Rate, Clips.FindRef(TEXT("Ready")).Get());
             }
         }
     }
@@ -610,8 +721,8 @@ void ALankaMode::Present(float DeltaSeconds)
     if (Menu)
     {
         Desired = FVector(40, -1000, 156);
-        if (Battle.State == Phase::Select) { Desired = FVector(0,-1050,150); }
-        Focus = Battle.State == Phase::Select ? FVector(0,0,91) : FVector(40, 0, 104);
+        if (Battle.State == Phase::Select) { Desired = FVector(0,-980,150); }
+        Focus = Battle.State == Phase::Select ? FVector(0,0,110) : FVector(40, 0, 104);
         Fov = 44.0f;
         Speed = 6.0f;
     }
@@ -639,9 +750,11 @@ void ALankaMode::Present(float DeltaSeconds)
         const double Side = User.Facing;
         const float Charge = FMath::Clamp(User.Frame / float(User.Timing().Startup), 0.f, 1.f);
         const float Release = FMath::SmoothStep(.82f, 1.f, Charge);
-        const FVector Close(User.Position.X + Side * (UltUser ? 276. : -158.), User.Position.Y - 345., UltUser ? 105. : 163.);
+        const bool Melee = !User.Style().Archer;
+        const float AimHeight = User.Hero == Kumbhakarna ? 178.f : User.Hero == Hanuman ? 126.f : Melee ? 151.f : 139.f;
+        const FVector Close(User.Position.X + Side * (Melee ? 276. : -158.), User.Position.Y - 345., Melee ? 105. : 163.);
         Desired = FMath::Lerp(Close, FVector(Center,-FMath::Max(610., Separation * 1.35 + 240.),141.), Release);
-        Focus = FMath::Lerp(FVector(User.Position.X + Side * (UltUser ? 0. : 63.),User.Position.Y,UltUser ? 151. : 139.), FVector(Center,0,119),Release);
+        Focus = FMath::Lerp(FVector(User.Position.X + Side * (Melee ? 0. : 63.),User.Position.Y,AimHeight), FVector(Center,0,119),Release);
         Fov = FMath::Lerp(47.f, 51.f, Release);
         Speed = 7.0f;
     }
@@ -661,9 +774,10 @@ void ALankaMode::Present(float DeltaSeconds)
     }
     else
     {
-        const double Distance = FMath::Max(701.0, Separation * 1.17 + 310.0);
+        const bool Giant = Battle.Units[0].Hero == Kumbhakarna || Battle.Units[1].Hero == Kumbhakarna;
+        const double Distance = FMath::Max(Giant ? 775. : 710., Separation * 1.17 + 310.) + FMath::Max(A.Z,B.Z)*1.32;
         Desired = FVector(Center, -Distance - FMath::Max(0.0, -FMath::Min(A.Y, B.Y)) * 0.6, 138.0);
-        Focus = FVector(Center, -10.0, 122.0 + FMath::Max(A.Z, B.Z) * 0.25);
+        Focus = FVector(Center, -10.0, (Giant ? 134. : 123.) + FMath::Max(A.Z, B.Z) * 0.46);
         Fov = 48.0f;
         Speed = 8.0f;
     }
@@ -781,6 +895,7 @@ void ALankaMode::Confirm()
 void ALankaMode::Click(int32 Row)
 {
     if (Row == INDEX_NONE || Rebinding != INDEX_NONE) { return; }
+    if (Battle.State == Phase::Select && Row>=3 && Row<3+HeroCount) { SelectHero(PickSlot,Row-3); return; }
     if (Battle.State == Phase::Select && Row < 2) { PickSlot = Row; return; }
     Cursor = Row;
     Confirm();
@@ -956,7 +1071,7 @@ void ALankaMode::RunCaptureSequence()
         Shoot(TEXT("MainMenu"));
         break;
     case 1:
-        SetCaptureCamera(MenuCamera, MenuFocus, 44);
+        SetCaptureCamera(FVector(0,-980,150),FVector(0,0,110),44);
         Navigate(Phase::Select);
         Shoot(TEXT("CharacterSelect"));
         break;
@@ -973,11 +1088,14 @@ void ALankaMode::RunCaptureSequence()
         // Solo shots park the other fighter far outside the lens.
         Reset(Battle.Units[0], FVector(-120, 30, 0));
         Reset(Battle.Units[1], FVector(560, 620, 0));
-        SetCaptureCamera(FVector(280, -540, 132), FVector(-95, 30, 105), 38);
+        SetCaptureCamera(FVector(295,-615,144),FVector(-95,30,126),42);
         Shoot(TEXT("RamaFullBody"));
         break;
     case 4:
-        SetCaptureCamera(FVector(115, -115, 172), FVector(-120, 30, 165), 26);
+        {
+            const float HeadHeight = Battle.Units[0].Hero == Kumbhakarna ? 236.f : Battle.Units[0].Hero == Hanuman ? 169.f : 165.f;
+            SetCaptureCamera(FVector(120,-180,HeadHeight+6),FVector(-120,30,HeadHeight),31);
+        }
         Shoot(TEXT("RamaFace"));
         break;
     case 5:
@@ -1027,18 +1145,18 @@ void ALankaMode::RunCaptureSequence()
         Reset(Battle.Units[0], FVector(-125, 10, 0));
         Reset(Battle.Units[1], FVector(150, -10, 0));
         Battle.Units[0].Meter = 100;
-        Battle.Units[0].Current = Duel::Move::Brahmastra;
+        Battle.Units[0].Current = Battle.Units[0].Style().Archer ? Duel::Move::Brahmastra : Duel::Move::Nightfall;
         Battle.Units[0].Frame = 40;
-        SetCaptureCamera(FVector(0, -370, 150), FVector(10, 0, 128), 60);
+        SetCaptureCamera(FVector(0, -560, 150), FVector(10, 0, 128), 56);
         Shoot(TEXT("RamaBrahmastra"));
         break;
     case 13:
         Reset(Battle.Units[0], FVector(-125, 10, 0));
         Reset(Battle.Units[1], FVector(150, -10, 0));
-        Battle.Units[0].Current = Duel::Move::Brahmastra;
+        Battle.Units[0].Current = Battle.Units[0].Style().Archer ? Duel::Move::Brahmastra : Duel::Move::Nightfall;
         Battle.Units[0].Frame = 52;
         Battle.Shots.clear();
-        Battle.Shots.push_back({Point{20, 0, 147}, 0, 1, 7, Duel::Move::Brahmastra});
+        if (Battle.Units[0].Style().Archer) { Battle.Shots.push_back({Point{20, 0, 147}, 0, 1, 7, Duel::Move::Brahmastra}); }
         SetCaptureCamera(FVector(0, -370, 154), FVector(15, 0, 132), 58);
         Shoot(TEXT("BrahmastraRelease"));
         break;

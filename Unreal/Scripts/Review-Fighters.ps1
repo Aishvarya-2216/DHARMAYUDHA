@@ -1,7 +1,7 @@
 ﻿param([ValidateSet("Screens","Measure","Video","Tour")] [string] $Mode="Screens",[ValidateRange(0,3)][int] $Quality=2,
-      [ValidateRange(15,60)][int] $Seconds=45,[ValidateRange(-1,5)][int] $Hero=-1)
+      [ValidateRange(15,60)][int] $Seconds=45,[ValidateRange(-1,5)][int] $Hero=-1,[switch]$Cap60)
 $ErrorActionPreference="Stop"
-$exe=Resolve-Path "$PSScriptRoot/../Build/EpicDuel/Windows/Dharmayudha/Binaries/Win64/Dharmayudha-Win64-Shipping.exe"
+$exe=Resolve-Path "$PSScriptRoot/../Build/Radiance/Windows/Dharmayudha/Binaries/Win64/Dharmayudha-Win64-Shipping.exe"
 $built=Resolve-Path "$PSScriptRoot/../Binaries/Win64/Dharmayudha-Win64-Shipping.exe"
 if((Get-FileHash $exe).Hash -ne (Get-FileHash $built).Hash){throw "Staged executable differs from latest Shipping build"}
 $run=(Get-Date -Format "yyyyMMdd-HHmmss-fff")+"-hero$Hero"
@@ -10,8 +10,9 @@ Write-Host "Evidence directory $results"
 New-Item -ItemType Directory -Force -Path $results | Out-Null
 $saved=Join-Path $env:LOCALAPPDATA "Dharmayudha/Saved"
 $flags="-windowed -ForceRes -ResX=1920 -ResY=1080 -unattended -d3d12 -DharmaQuality=$Quality"
+if($Cap60){ $flags+=" -DharmaCap60" }
 if($Hero -ge 0 -and $Mode -ne "Tour"){ $flags+=" -DharmaHero=$Hero" }
-if($Mode -eq "Tour"){ $flags+=" -DharmaTour -benchmark -fps=12" }
+if($Mode -eq "Tour"){ $flags+=" -DharmaTour" }
 elseif($Mode -eq "Screens"){ $flags+=" -DharmaCaptureAll -benchmark -fps=30" }
 else { $flags+=" -DharmaBenchmark" }
 $start=Get-Date
@@ -45,7 +46,7 @@ if($Mode -eq "Measure"){
     $samples|Export-Csv "$results/adapter.csv" -NoTypeInformation
     $samples|Measure-Object AdapterMiB -Maximum
 }
-if(!$p.WaitForExit(300000) -or $p.ExitCode -ne 0){ throw "Game did not exit cleanly ($($p.ExitCode))" }
+if(!$p.WaitForExit(900000) -or $p.ExitCode -ne 0){ throw "Game did not exit cleanly ($($p.ExitCode))" }
 if($Mode -eq "Screens"){
     $shots=Get-ChildItem "$saved/Screenshots/*.png" | Where-Object LastWriteTime -ge $start
     $shots|Copy-Item -Destination $results
@@ -56,7 +57,7 @@ if($Mode -eq "Screens"){
     if($Mode -eq "Tour"){
         $matches=Select-String -Path $report.FullName -Pattern '^(.+ vs .+) seed='
         if(($matches|ForEach-Object {$_.Matches[0].Groups[1].Value}|Sort-Object -Unique).Count -ne 15){throw 'Incomplete tour'}
-        # Fixed render delta is used for test throughput. No performance data from this run.
+        # Five fixed simulation ticks per render is used for test throughput. No performance data from this run.
         $matches.Line|Set-Content "$results/Matchups.txt"
         return
     }

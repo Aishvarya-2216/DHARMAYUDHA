@@ -55,6 +55,7 @@ struct FDuelAnimationProxy final : FAnimInstanceProxy
         FAnimInstanceProxy::PreUpdate(Instance, DeltaSeconds);
         const auto* State = CastChecked<UDuelAnimation>(Instance);
         Old = State->Previous;
+        Base = State->BasePose;
         if (Current != State->Current)
         {
             OldTime = Time;
@@ -91,12 +92,34 @@ struct FDuelAnimationProxy final : FAnimInstanceProxy
     {
         if (!Current) { return false; }
         FAnimationPoseData CurrentPose(Output);
-        Current->GetAnimationPose(CurrentPose, FAnimExtractContext(static_cast<double>(Time)));
+        // Paragon reactions may store deltas, including zero scale deltas.
+        // Resolve both sides of a transition to full poses before blending.
+        auto Sample = [&](UAnimSequence* Sequence, FAnimationPoseData& Pose, float At)
+        {
+            const FAnimExtractContext Context(static_cast<double>(At));
+            if (!Sequence->IsValidAdditive())
+            {
+                Sequence->GetAnimationPose(Pose, Context);
+                return;
+            }
+            if (!Base || Base->IsValidAdditive())
+            {
+                Pose.GetPose().ResetToRefPose();
+                return;
+            }
+            Base->GetAnimationPose(Pose, FAnimExtractContext(0.0));
+            FPoseContext Delta(Output);
+            FAnimationPoseData Additive(Delta);
+            Sequence->GetAnimationPose(Additive, Context);
+            FAnimationRuntime::AccumulateAdditivePose(Pose, Additive, 1.f, Sequence->GetAdditiveAnimType());
+            Pose.GetPose().NormalizeRotations();
+        };
+        Sample(Current, CurrentPose, Time);
         if (Old && Elapsed < BlendDuration)
         {
             FPoseContext Outgoing(Output);
             FAnimationPoseData OutgoingPose(Outgoing);
-            Old->GetAnimationPose(OutgoingPose, FAnimExtractContext(static_cast<double>(OldTime)));
+            Sample(Old, OutgoingPose, OldTime);
             const float Weight = FMath::SmoothStep(0.0f, BlendDuration, Elapsed);
             FAnimationRuntime::BlendTwoPosesTogetherInPlace(CurrentPose, OutgoingPose, Weight);
         }
@@ -111,14 +134,16 @@ struct FDuelAnimationProxy final : FAnimInstanceProxy
 private:
     UAnimSequence* Current = nullptr;
     UAnimSequence* Old = nullptr;
+    UAnimSequence* Base = nullptr;
     float Time = 0, OldTime = 0, Elapsed = 0;
     int32 Foot[2] = {INDEX_NONE, INDEX_NONE};
     int32 Toe[2] = {INDEX_NONE, INDEX_NONE};
     bool PlantFeet = false, BonesFound = false;
 };
 
-void UDuelAnimation::Drive(UAnimSequence* Clip, float Progress, bool Looping, bool Advance, bool Grounded, float PlaybackRate)
+void UDuelAnimation::Drive(UAnimSequence* Clip, float Progress, bool Looping, bool Advance, bool Grounded, float PlaybackRate, UAnimSequence* Base)
 {
+    BasePose = Base;
     if (Current != Clip)
     {
         GetSkelMeshComponent()->HandleExistingParallelEvaluationTask(true, true);

@@ -185,11 +185,11 @@ void ALankaMode::CreateStage()
 
 
     auto* Fog = GetWorld()->SpawnActor<AExponentialHeightFog>(FVector(0, 0, 40), FRotator::ZeroRotator);
-    Fog->GetComponent()->SetFogDensity(0.001f);
+    Fog->GetComponent()->SetFogDensity(0.008f);
     Fog->GetComponent()->SetFogHeightFalloff(0.25f);
-    Fog->GetComponent()->SetFogInscatteringColor(FLinearColor(0.6f, 0.32f, 0.18f));
-    Fog->GetComponent()->SetFogMaxOpacity(0.12f);
-    Fog->GetComponent()->SetStartDistance(1000.0f);
+    Fog->GetComponent()->SetFogInscatteringColor(FLinearColor(0.19f, 0.27f, 0.44f));
+    Fog->GetComponent()->SetFogMaxOpacity(0.24f);
+    Fog->GetComponent()->SetStartDistance(720.0f);
 
     auto* Grade = GetWorld()->SpawnActor<APostProcessVolume>();
     Grade->bUnbound = true;
@@ -202,15 +202,15 @@ void ALankaMode::CreateStage()
     Grade->Settings.bOverride_BloomIntensity = true;
     Grade->Settings.BloomIntensity = 0.6f;
     Grade->Settings.bOverride_VignetteIntensity = true;
-    Grade->Settings.VignetteIntensity = 0.32f;
+    Grade->Settings.VignetteIntensity = 0.23f;
     Grade->Settings.bOverride_FilmGrainIntensity = true;
-    Grade->Settings.FilmGrainIntensity = 0.04f;
+    Grade->Settings.FilmGrainIntensity = 0.012f;
     Grade->Settings.bOverride_ColorSaturation = true;
     Grade->Settings.ColorSaturation = FVector4(1.0, 0.98, 1.0, 1.0);
     Grade->Settings.bOverride_ColorContrast = true;
     Grade->Settings.ColorContrast = FVector4(1.06, 1.06, 1.06, 1.0);
     Grade->Settings.bOverride_ColorGain = true;
-    Grade->Settings.ColorGain = FVector4(1.03, 1.0, 0.96, 1.0);
+    Grade->Settings.ColorGain = FVector4(1.02, 1.0, 1.04, 1.0);
     Grade->Settings.bOverride_WhiteTemp = true;
     Grade->Settings.WhiteTemp = 6200.0f;
     Grade->Settings.bOverride_AmbientOcclusionIntensity = true;
@@ -263,7 +263,7 @@ void ALankaMode::CreateStage()
         auto* Light = CastChecked<UPointLightComponent>(Rim->GetLightComponent());
         Light->SetMobility(EComponentMobility::Movable);
         Light->SetLightColor(FLinearColor(1.f, .52f, .22f));
-        Light->SetIntensity(9700.f);
+        Light->SetIntensity(14800.f);
         Light->SetSourceRadius(36.f);
         Light->SetAttenuationRadius(575.f);
         Light->SetCastShadows(false);
@@ -279,6 +279,16 @@ void ALankaMode::CreateStage()
     FlashComponent->SetCastShadows(false);
 
     AActor* VFX = GetWorld()->SpawnActor<AActor>();
+    const TCHAR* Tints[] = {TEXT("Solar"), TEXT("Moon"), TEXT("Crimson")};
+    for (int32 I = 0; I < 3; ++I)
+    {
+        const FString GlowName = FString(Tints[I]) + TEXT("Veil");
+        const FString SealName = FString(Tints[I]) + TEXT("Seal");
+        Veils[I] = Instances(VFX,*GlowName,TEXT("Plane"),*GlowName);
+        Seals[I] = Instances(VFX,*SealName,TEXT("Plane"),*SealName);
+        Veils[I]->SetCastShadow(false);
+        Seals[I]->SetCastShadow(false);
+    }
     Fire = Instances(VFX, TEXT("FireFX"), TEXT("Cube"), TEXT("Ember"));
     Water = Instances(VFX, TEXT("WaterFX"), TEXT("Cube"), TEXT("Water"));
     // Gold streaks, motes and sparks use stretched spheres; the deep-orange "Flame"
@@ -397,6 +407,17 @@ void ALankaMode::UpdateEffects(float DeltaSeconds)
     const float Dt = FMath::Min(DeltaSeconds, 0.05f);
     const float Time = GetWorld()->GetTimeSeconds();
 
+    for (int32 I = 0; I < 3; ++I)
+    {
+        Veils[I]->ClearInstances();
+        Seals[I]->ClearInstances();
+    }
+    for (int32 Side : {-1,1})
+    {
+        const double Pulse = 1.65 + .09*FMath::Sin(Time*8 + Side);
+        Place(Veils[0], FVector(Side*354,260,154), FVector(Pulse,Pulse*1.18,1),0,90);
+    }
+
     // Free-flying sparks and embers.
     for (int32 Index = Particles.Num() - 1; Index >= 0; --Index)
     {
@@ -430,6 +451,7 @@ void ALankaMode::UpdateEffects(float DeltaSeconds)
         const bool Blue = Projectile.Which == Move::Varunastra;
         const bool Ultimate = Projectile.Which == Move::Brahmastra;
         const FVector Tip(Projectile.Tip.X, Projectile.Tip.Y, Projectile.Tip.Z);
+        Place(Veils[Blue ? 1 : 0], Tip, FVector(Ultimate ? 2.6 : 1.1),0,90);
         const FVector Tail = Tip - FVector(Projectile.Direction * (Ultimate ? 135.0 : 95.0), 0, 0);
         Beam(Blue ? Water.Get() : Sparks.Get(), Tail, Tip, Ultimate ? 0.024f : 0.013f);
         Beam(Core.Get(), Tail + FVector(Projectile.Direction * 30.0, 0, 0), Tip, Ultimate ? 0.012f : 0.007f);
@@ -469,10 +491,29 @@ void ALankaMode::UpdateEffects(float DeltaSeconds)
     {
         const Fighter& Unit = Battle.Units[Index];
         const Attack& AttackData = Unit.Timing();
+        const int32 Palette[] = {0,2,0,2,1,1};
+        const int32 Tint = Palette[Unit.Hero];
+        const FVector Origin(Unit.Position.X,Unit.Position.Y,Unit.Position.Z);
+        if (Unit.Current == Move::Brahmastra || Unit.Current == Move::Nightfall)
+        {
+            const float Power = FMath::Clamp(Unit.Frame / float(FMath::Max(1,AttackData.Startup)),0.f,1.f)
+                * FMath::Clamp(1.f - (Unit.Frame-AttackData.Startup)/14.f,0.f,1.f);
+            if (Power > .01f)
+            {
+                Place(Seals[Tint], Origin + FVector(0,65,128), FVector(2.65*Power),0,90);
+                Place(Seals[Tint], Origin + FVector(0,0,2), FVector(3.5*Power),Time*21);
+                Place(Veils[Tint], Origin + FVector(0,52,120), FVector(4.*Power),0,90);
+            }
+        }
+        if (Unit.Stun > 0 && Unit.StunDuration - Unit.Stun < 7)
+        {
+            const float Size = 1.3f*(1.f - (Unit.StunDuration-Unit.Stun)/7.f);
+            Place(Veils[Palette[Battle.Units[1-Index].Hero]], Origin + FVector(Unit.Facing*27,-32,107),FVector(Size),0,90);
+        }
         if (Unit.Current == Move::Brahmastra && Unit.Frame <= AttackData.Startup)
         {
             const float Charge = FMath::Clamp(Unit.Frame / static_cast<float>(AttackData.Startup), 0.0f, 1.0f);
-            const FName Bow(TEXT("Kodanda_Bow_Socket"));
+            const FName Bow(Rig[Index]->DoesSocketExist(TEXT("hand_l")) ? TEXT("hand_l") : TEXT("Kodanda_Bow_Socket"));
             const FVector Hand = Rig[Index]->DoesSocketExist(Bow) ? Rig[Index]->GetSocketLocation(Bow) :
                 FVector(Unit.Position.X + Unit.Facing * 93.0, Unit.Position.Y, Unit.Position.Z + 147.0);
             if (Unit.Hero == Meghnad || Unit.Hero == Lakshmana)
@@ -526,7 +567,7 @@ void ALankaMode::UpdateEffects(float DeltaSeconds)
         if (Unit.Current == Move::Nightfall && Unit.Frame <= AttackData.Startup)
         {
             const float Charge = FMath::Clamp(Unit.Frame / static_cast<float>(AttackData.Startup), 0.0f, 1.0f);
-            const FVector Hand = Sword && Unit.Hero == Ravana ? Sword->GetComponentLocation() : Rig[Index]->GetSocketLocation(TEXT("mixamorig_RightHand"));
+            const FVector Hand = Sword && Unit.Hero == Ravana ? Sword->GetComponentLocation() : Rig[Index]->GetSocketLocation(Rig[Index]->DoesSocketExist(TEXT("hand_r")) ? TEXT("hand_r") : TEXT("mixamorig_RightHand"));
             for (int32 Mote = 0; Mote < 26; ++Mote)
             {
                 const float Angle = -Time * 5.0f + Mote * (2.0f * PI / 26.0f);

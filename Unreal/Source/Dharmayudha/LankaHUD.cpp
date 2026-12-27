@@ -312,8 +312,8 @@ void ALankaHUD::DrawHUD()
             for (int32 Index = 0; Index < 2; ++Index)
             {
                 const bool Selected = Mode->PickSlot == Index;
-                const float X = Index == 0 ? 90 : 1230;
-                const float Y = 716;
+                const float X = Index == 0 ? 28 : 1292;
+                const float Y = 746;
                 Draw.Rect(X, Y, 600, 256, FLinearColor(0.015, 0.008, 0.012, Selected ? 0.88 : 0.7));
                 Draw.Frame(X, Y, 600, 256, 3, Selected ? BrightGold : Bronze);
                 if (Selected)
@@ -337,6 +337,21 @@ void ALankaHUD::DrawHUD()
                 }
             }
             Draw.Text(TEXT("LEFT / RIGHT    Cycle fighter       UP / DOWN    Choose slot"),960,145,.82f,Paper,true);
+            for (int32 Column = 0; Column < 2; ++Column)
+            {
+                const float Left = Column ? 1540.f : 60.f;
+                Draw.Rect(Left,206,320,385,FLinearColor(.012,.008,.015,.8));
+                Draw.Title(Column ? TEXT("LANKA") : TEXT("AYODHYA"),Left+160,232,31,Gold,true);
+                for (int32 Row=0; Row<3; ++Row)
+                {
+                    const int32 Id = (Row == 1 ? 4 : Row == 2 ? 2 : 0) + Column;
+                    const int32 Slot = MatchState.Units[0].Hero==Id ? 0 : MatchState.Units[1].Hero==Id ? 1 : -1;
+                    const float Y=301+Row*88;
+                    if (Slot>=0) { Draw.Rect(Left+10,Y,300,68,FLinearColor(.33,.08,.025,.92)); }
+                    Draw.Title(Names[Id],Left+160,Y+17,29,Slot>=0 ? BrightGold : Paper,true);
+                    if (Mode->PickSlot==Slot) { Draw.Frame(Left+10,Y,300,68,2,BrightGold); }
+                }
+            }
             if (!MatchState.Training) { Draw.Text(TEXT("V    CPU / Local versus"),960,941,.82f,Gold,true); }
             Draw.Gradient(760, 990, 400, 44, FLinearColor(0.62, 0.12, 0.04, 0.95), FLinearColor(0.25, 0.04, 0.03, 0.9), false);
             Draw.Frame(760, 990, 400, 44, 2, BrightGold);
@@ -545,7 +560,14 @@ int32 ALankaHUD::ClickedRow(float X, float Y) const
         for (int32 Index = 0; Index < 4; ++Index) { if (InRow(100, 470 + Index * 78, 560, 62)) { return Index; } }
         break;
     case Phase::Select:
-        for (int32 Index = 0; Index < 2; ++Index) { if (InRow(Index == 0 ? 90 : 1230, 716, 600, 256)) { return Index; } }
+        for (int32 Index = 0; Index < 2; ++Index)
+        {
+            if (InRow(Index == 0 ? 28 : 1292,746,600,256)) { return Index; }
+            for (int32 Row=0; Row<3; ++Row)
+            {
+                if (InRow(Index ? 1550 : 70,301+88*Row,300,68)) { return 3+(Row==1 ? 4 : Row==2 ? 2 : 0)+Index; }
+            }
+        }
         if (InRow(760, 990, 400, 44)) { return 2; }
         break;
     case Phase::Settings:

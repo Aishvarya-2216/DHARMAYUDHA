@@ -16,6 +16,7 @@ class UInstancedStaticMeshComponent;
 class UStaticMeshComponent;
 class UMaterialInterface;
 class UNiagaraSystem;
+class USoundBase;
 class ULevelSequencePlayer;
 class UFont;
 class UFontFace;
@@ -47,6 +48,9 @@ private:
     void Confirm();
     void Navigate(Duel::Phase Phase);
     void CreateStage();
+    UPROPERTY()
+    TObjectPtr<USoundBase> Foley[6];
+    void Sound(int32 Cue, FVector At, float Gain, float Pitch = 1.f);
     void CreateFighters();
     void SelectHero(int32 Slot, int32 Hero);
     void LoadPair(int32 First, int32 Second);
@@ -90,6 +94,10 @@ private:
     TObjectPtr<UInstancedStaticMeshComponent> Orbs;
     UPROPERTY()
     TObjectPtr<UInstancedStaticMeshComponent> CoreOrbs;
+    UPROPERTY()
+    TObjectPtr<UInstancedStaticMeshComponent> Veils[3];
+    UPROPERTY()
+    TObjectPtr<UInstancedStaticMeshComponent> Seals[3];
     UPROPERTY()
     TObjectPtr<APointLight> FlashLight;
     UPROPERTY()
