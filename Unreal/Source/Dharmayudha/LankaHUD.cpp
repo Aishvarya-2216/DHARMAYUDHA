@@ -21,7 +21,7 @@ const FLinearColor Scarlet(0.36, 0.04, 0.045, 0.97);
 const TCHAR* Names[] = {TEXT("RAMA"),TEXT("RAVANA"),TEXT("HANUMAN"),TEXT("KUMBHAKARNA"),TEXT("LAKSHMANA"),TEXT("MEGHNAD")};
 const TCHAR* Epithets[] = {TEXT("AYODHYA   /   DIVINE ARCHER"), TEXT("LANKA   /   DEMON KING"), TEXT("AYODHYA   /   WIND SON"), TEXT("LANKA   /   THE SLEEPING GIANT"), TEXT("AYODHYA   /   ROYAL GUARD"), TEXT("LANKA   /   CONQUEROR OF INDRA")};
 const TCHAR* Weapons[] = {TEXT("KODANDA     /     BALANCED"),TEXT("CHANDRAHASA     /     TECHNICAL"),TEXT("GADA     /     MOBILE"),TEXT("BRAWLER     /     HEAVY"),TEXT("BOW     /     COUNTER"),TEXT("ASTRA     /     CONTROL")};
-const TCHAR* Ultimates[] = {TEXT("BRAHMASTRA"),TEXT("DASHANANA'S WRATH"),TEXT("MAHABALI"),TEXT("COLOSSAL FURY"),TEXT("DIVINE ASTRA"),TEXT("NAGAPASHA")};
+const TCHAR* Ultimates[] = {TEXT("BRAHMASTRA"),TEXT("DASHANANA'S WRATH"),TEXT("PAVAN PUTRA MAHAPRAHAR"),TEXT("PRALAYA MAHAPRAHAR"),TEXT("AINDRASTRA"),TEXT("NAGAPASHA")};
 const TCHAR* Qualities[] = {TEXT("Low"), TEXT("Medium"), TEXT("High"), TEXT("Ultra")};
 const TCHAR* StatNames[] = {TEXT("POWER"), TEXT("SPEED"), TEXT("RANGE"), TEXT("DEFENCE")};
 const int32 Stats[6][4] = {{7,9,8,6},{10,6,7,9},{8,9,7,7},{10,4,6,10},{6,10,9,8},{7,7,10,6}};
@@ -49,13 +49,16 @@ struct Designer
 
     void Gradient(float X, float Y, float W, float H, FLinearColor A, FLinearColor B, bool Vertical) const
     {
-        const int32 Steps = 20;
-        for (int32 Index = 0; Index < Steps; ++Index)
-        {
-            const FLinearColor Color = FMath::Lerp(A, B, (Index + 0.5f) / Steps);
-            if (Vertical) { Rect(X, Y + H * Index / Steps, W, H / Steps + 0.6f, Color); }
-            else { Rect(X + W * Index / Steps, Y, W / Steps + 0.6f, H, Color); }
-        }
+        const FVector2D TL=P(X,Y), TR=P(X+W,Y), BL=P(X,Y+H), BR=P(X+W,Y+H);
+        FCanvasUVTri Left{}, Right{};
+        Left.V0_Pos=TL; Left.V1_Pos=TR; Left.V2_Pos=BL;
+        Right.V0_Pos=TR; Right.V1_Pos=BR; Right.V2_Pos=BL;
+        Left.V0_Color=A; Right.V1_Color=B;
+        Left.V1_Color=Right.V0_Color=Vertical ? A : B;
+        Left.V2_Color=Right.V2_Color=Vertical ? B : A;
+        FCanvasTriangleItem Fade(TArray<FCanvasUVTri>{Left,Right},GWhiteTexture);
+        Fade.BlendMode=SE_BLEND_Translucent;
+        Canvas->DrawItem(Fade);
     }
 
     void Frame(float X, float Y, float W, float H, float T, FLinearColor Color) const
@@ -409,7 +412,7 @@ void ALankaHUD::DrawHUD()
         Draw.Text(RoleLabel, Right ? X + 70 : X + Width - 70, 99, 1.18f, Gold, true);
         const float MeterX = Right ? X + Width - 380 : X;
         Draw.MeterBar(MeterX, 136, 380, 10, static_cast<float>(Unit.Meter), Right);
-        Draw.Title(Ultimates[MatchState.Units[Index].Hero], MeterX + 190, 150, 26,
+        Draw.Title(Ultimates[MatchState.Units[Index].Hero], MeterX + 190, 150, 23,
                    Charged ? BrightGold : FLinearColor(0.72, 0.52, 0.26, 0.9), true);
         for (int32 Slot = 0; Slot < 2; ++Slot)
         {

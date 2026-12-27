@@ -127,6 +127,15 @@ FString Pose(const Match& Battle, int32 Index, float& Progress, bool& Loop, bool
             const int Hero = Unit.Hero;
             if (Unit.Current == Move::Agneyastra || Unit.Current == Move::Varunastra)
             { Override = TEXT("Sunshot"); Strike = .55f; }
+            if (Hero==Ravana && Unit.Current==Move::Nightfall)
+            {
+                const float T=Unit.Frame/float(AttackData.Startup);
+                if (T<.34f) { Progress=T*2.25f; return TEXT("KingsCut"); }
+                if (T<.66f) { Progress=(T-.34f)*2.4f; return TEXT("ReturnCut"); }
+                Progress=T<1.f ? .19f*(T-.66f)/.34f :
+                    .19f+.81f*(Unit.Frame-AttackData.Startup)/float(AttackData.Active+AttackData.Recovery);
+                return TEXT("Earthbreaker");
+            }
             if (Hero == Rama && Unit.Current == Move::Launch) { Override = TEXT("Earthbreaker"); Strike = .19f; }
             if (Hero == Ravana && Unit.Current == Move::Chandrahasa)
             { Override = Unit.Followup ? TEXT("ReturnCut") : TEXT("KingsCut"); Strike = .19f; }
@@ -194,8 +203,8 @@ void ALankaMode::BeginPlay()
     Camera = GetWorld()->SpawnActor<ACameraActor>();
     Camera->GetCameraComponent()->SetFieldOfView(52);
     CreateStage();
-    const TCHAR* Cues[]={TEXT("Blow"),TEXT("Blade"),TEXT("Break"),TEXT("Draw"),TEXT("Gale"),TEXT("Step")};
-    for (int32 I=0; I<6; ++I)
+    const TCHAR* Cues[]={TEXT("Blow"),TEXT("Blade"),TEXT("Break"),TEXT("Draw"),TEXT("Gale"),TEXT("Step"),TEXT("SolarSnap"),TEXT("Crescent"),TEXT("GadaWind"),TEXT("ShulaQuake"),TEXT("Thunder"),TEXT("Serpent")};
+    for (int32 I=0; I<UE_ARRAY_COUNT(Cues); ++I)
     {
         const FString Path=FString::Printf(TEXT("/Game/Lanka/Foley/MS_%s.MS_%s"),Cues[I],Cues[I]);
         Foley[I]=LoadObject<USoundBase>(nullptr,*Path);
@@ -207,15 +216,18 @@ void ALankaMode::BeginPlay()
     CreateUltimateSequence();
     if (APlayerController* Player = GetWorld()->GetFirstPlayerController()) { Player->SetViewTarget(Camera); }
 
-    Benchmark = Tour || FParse::Param(FCommandLine::Get(), TEXT("DharmaBenchmark"));
+    AbilityTest=FParse::Param(FCommandLine::Get(), TEXT("DharmaAbilities"));
+    Benchmark = AbilityTest || Tour || FParse::Param(FCommandLine::Get(), TEXT("DharmaBenchmark"));
     if (Benchmark) { Battle.Difficulty = 1; }
     Capture = FParse::Param(FCommandLine::Get(), TEXT("DharmaCapture"));
     CaptureAll = FParse::Param(FCommandLine::Get(), TEXT("DharmaCaptureAll"));
     if (CaptureAll) { Battle.Menu(); CaptureStep = 0; CaptureHold = 60; }
     if (Benchmark)
     {
-        Battle.Demo = true;
+        Battle.Demo = !AbilityTest;
+        Battle.Training=AbilityTest;
         Battle.Start(Seed);
+        if (AbilityTest) { Battle.State=Phase::Fight; }
         if (UGameUserSettings* Settings = GEngine->GetGameUserSettings())
         {
             Settings->SetVSyncEnabled(false);
@@ -265,7 +277,10 @@ void ALankaMode::CreateFighters()
         Loaded[Index] = Hero;
         const bool PreviewMetaHumans = RequestPreview && Hero <= Ravana;
         const FString Name = UTF8_TO_TCHAR(Roster[Hero].Name);
-        if (!RequestPreview && !FParse::Param(FCommandLine::Get(), TEXT("DharmaRoyal")))
+        // Select by hero identity, never by player side. The two original
+        // warriors keep their own fitted rigs in every standard game mode.
+        const bool Original = Hero==Rama || Hero==Ravana;
+        if (!Original || (!RequestPreview && FParse::Param(FCommandLine::Get(),TEXT("DharmaNativePreview"))))
         {
             static const TCHAR* NativeNames[] = {TEXT("Greystone"), TEXT("Kwang"), TEXT("SunWukong"),
                 TEXT("Steel"), TEXT("FengMao"), TEXT("Gideon")};
@@ -285,6 +300,27 @@ void ALankaMode::CreateFighters()
             }
             if (Asset && Library.Num() == UE_ARRAY_COUNT(Labels))
             {
+                auto Transfer = [&](const TCHAR* Pack, const TCHAR* Label, const TCHAR* Key)
+                {
+                    const FString Path=Base+Pack+TEXT("/")+Label+TEXT(".")+Label;
+                    auto* Clip=LoadObject<UAnimSequence>(nullptr,*Path);
+                    if (Clip && Clip->GetSkeleton()==Asset->GetSkeleton()) { Library.Add(FName(Key),Clip); }
+                };
+                if (Roster[Hero].Archer)
+                {
+                    Transfer(TEXT("Sparrow"),TEXT("RMB_Drawback"),TEXT("Draw"));
+                    Transfer(TEXT("Sparrow"),TEXT("RMB_Loop"),TEXT("Aim"));
+                    Transfer(TEXT("Sparrow"),TEXT("RMB_Fire"),TEXT("Loose"));
+                    Transfer(TEXT("Sparrow"),Hero==Rama ? TEXT("Primary_Fire_Slow") :
+                        Hero==Lakshmana ? TEXT("Primary_Fire_Fast") : TEXT("Primary_Fire_Med"),TEXT("Volley"));
+                }
+                if (Hero==Kumbhakarna)
+                {
+                    Transfer(TEXT("FengMao"),TEXT("Primary_A"),TEXT("Thrust"));
+                    Transfer(TEXT("Crunch"),TEXT("Ability_GutPunch"),TEXT("Heavy"));
+                    Transfer(TEXT("Rampage"),TEXT("Attack_Biped_Melee_A"),TEXT("Hook"));
+                }
+                if (Hero==Ravana) { Transfer(TEXT("Greystone"),TEXT("Attack_C_Med"),TEXT("Finisher")); }
                 auto* NativeActor = GetWorld()->SpawnActor<AActor>();
                 auto* NativeBody = NewObject<USkeletalMeshComponent>(NativeActor,TEXT("NativeFighter"));
                 NativeActor->SetRootComponent(NativeBody);
@@ -295,6 +331,7 @@ void ALankaMode::CreateFighters()
                 NativeBody->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
                 NativeBody->AddTickPrerequisiteActor(this);
                 Rig[Index] = NativeBody;
+                EquipNative(Index,NativeBody);
                 if (auto* Targeting = GetWorld()->GetSubsystem<UMCS_TargetingSubsystem>())
                 {
                     Targeting->RegisterTarget(NativeActor);
@@ -412,19 +449,20 @@ void ALankaMode::CreateFighters()
         {
             const FName Grip(TEXT("mixamorig_RightHand"));
             UStaticMesh* Blade = LoadObject<UStaticMesh>(nullptr,
-                TEXT("/Game/Migrations/Melee/CombatSystem/Meshes/Weapons/SM_GreatSword_00.SM_GreatSword_00"));
+                TEXT("/Game/Lanka/Divine/Chandrahasa.Chandrahasa"));
             if (Blade && Body->DoesSocketExist(Grip))
             {
                 auto* Weapon = NewObject<UStaticMeshComponent>(Actor, TEXT("RavanaWeapon"));
                 Actor->AddInstanceComponent(Weapon);
                 Weapon->SetupAttachment(Body, Grip);
                 Weapon->SetStaticMesh(Blade);
+                Weapon->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Lanka/Materials/ShulaSteel.ShulaSteel")));
                 const double Length = Blade->GetBoundingBox().GetSize().GetMax();
                 Weapon->SetAbsolute(false, false, true);
                 Weapon->SetRelativeScale3D(FVector(122.0 / FMath::Max(1.0, Length)));
                 // Blade extends from the little finger toward the index finger.
                 Weapon->SetRelativeLocation(FVector(0, 1.2, 4.8));
-                Weapon->SetRelativeRotation(FRotator(10, 0, 0));
+                Weapon->SetRelativeRotation(FRotator(-80, 0, 0));
                 Sword = Weapon;
                 Weapon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
                 Weapon->RegisterComponent();
@@ -564,8 +602,26 @@ void ALankaMode::StepSimulation()
             PendingSecond.Crouch = Pad->IsInputKeyDown(Gamepad[Crouch]);
         }
     }
+    if (AbilityTest)
+    {
+        Controls={};
+        if (Battle.Ticks==38 && !Battle.Freeze)
+        {
+            Battle.Units[0].Meter=100;
+            Controls.Command=Move::Special;
+        }
+    }
     const int Before = Battle.Ticks;
     Battle.Tick(Controls, PendingSecond);
+    if (AbilityTest && Battle.Ticks>=167)
+    {
+        BenchmarkReport += FString::Printf(TEXT("%s cast=%d hits=%d shots=%d hp=%d\n"),
+            UTF8_TO_TCHAR(Battle.Units[0].Style().Name),AbilityRun+1,Battle.Hits,Battle.ShotsFired,Battle.Units[1].HP);
+        if (++AbilityRun>=7) { FinishBenchmark(); return; }
+        Battle.Start(++Seed);
+        Battle.State=Phase::Fight;
+        return;
+    }
     if (Before != Battle.Ticks && Battle.State == Phase::Fight)
     {
         for (const auto& Unit : Battle.Units)
@@ -574,10 +630,12 @@ void ALankaMode::StepSimulation()
             const float Pitch = 1.f / float(Unit.Style().Scale);
             if (Unit.Walk && Unit.Current == Move::None && !Unit.Stun && !Unit.Dodge && !Unit.Position.Z &&
                 (Battle.Ticks % (Unit.Hero == Kumbhakarna ? 21 : 16)) == 0) { Sound(5,At,.25f,Pitch); }
+            if (IsUltimate(Unit.Current) && Unit.Frame == Unit.Timing().Startup)
+            { Sound(6+Unit.Hero,At,.88f,1.f); }
             if (Unit.Current != Move::None && Unit.Frame == 1 && Unit.Timing().Reach == 0) { Sound(3,At,.55f,Pitch); }
             if (Unit.Current != Move::None && Unit.Frame == Unit.Timing().Startup - 3)
             {
-                Sound(4,At,IsUltimate(Unit.Current) ? .8f : .35f,Pitch);
+                if (!IsUltimate(Unit.Current)) { Sound(4,At,.35f,Pitch); }
             }
         }
     }
@@ -672,12 +730,52 @@ void ALankaMode::Present(float DeltaSeconds)
                     case Move::Round: case Move::Sweep: ClipName = TEXT("Sweep"); break;
                     default: ClipName = IsUltimate(Unit.Current) ? TEXT("Ultimate") : TEXT("Special"); break;
                     }
+                    const float T=Unit.Frame/float(FMath::Max(1,Data.Startup));
+                    if (Unit.Style().Archer && Data.Reach==0 && Clips.Contains(TEXT("Draw")))
+                    {
+                        if (Unit.Current!=Move::Brahmastra || Unit.Hero==Lakshmana)
+                        {
+                            ClipName=TEXT("Volley");
+                            Progress=T<1.f ? .52f*T : .52f+.48f*(Unit.Frame-Data.Startup)/float(Data.Recovery+1);
+                        }
+                        else if (Unit.Hero==Meghnad && T<.32f)
+                        {
+                            ClipName=TEXT("Special"); Progress=T*2.5f;
+                        }
+                        else if (T<.83f)
+                        {
+                            const float Begin=Unit.Hero==Meghnad ? .32f : 0.f;
+                            ClipName=TEXT("Draw"); Progress=(T-Begin)/(.83f-Begin);
+                        }
+                        else if (T<1.f) { ClipName=TEXT("Aim"); Progress=(T-.83f)/.17f; }
+                        else { ClipName=TEXT("Loose"); Progress=(Unit.Frame-Data.Startup)/float(Data.Recovery+1); }
+                    }
+                    if (Unit.Current==Move::Nightfall)
+                    {
+                        if (Unit.Hero==Hanuman)
+                        {
+                            ClipName=T<.56f ? TEXT("Leap") : TEXT("Special");
+                            Progress=T<.56f ? T/.56f : .1f+(T-.56f)*.73f;
+                        }
+                        if (Unit.Hero==Kumbhakarna)
+                        {
+                            ClipName=T<.65f ? TEXT("Thrust") : TEXT("Ultimate");
+                            Progress=T<.65f ? T*1.42f : (T-.65f)*.89f;
+                        }
+                        if (Unit.Hero==Ravana)
+                        {
+                            ClipName=T<.34f ? TEXT("Quick") : T<.66f ? TEXT("Heavy") : TEXT("Finisher");
+                            Progress=T<.34f ? T*2.55f : T<.66f ? (T-.34f)*2.65f : (T-.66f)*.87f;
+                        }
+                    }
                 }
                 else if (Unit.Position.Z > .1) { ClipName = TEXT("Leap"); Progress = .5f; }
                 else
                 {
                     Loop = true;
                     if (Unit.Dodge || Unit.Walk) { ClipName = Unit.Walk == Unit.Facing ? TEXT("Advance") : TEXT("Retreat"); }
+                    else if (Unit.Style().Archer && Clips.Contains(TEXT("Draw")))
+                    { ClipName=TEXT("Draw"); Progress=.04f; Loop=false; }
                 }
             }
         }
@@ -752,7 +850,16 @@ void ALankaMode::Present(float DeltaSeconds)
         const float Release = FMath::SmoothStep(.82f, 1.f, Charge);
         const bool Melee = !User.Style().Archer;
         const float AimHeight = User.Hero == Kumbhakarna ? 178.f : User.Hero == Hanuman ? 126.f : Melee ? 151.f : 139.f;
-        const FVector Close(User.Position.X + Side * (Melee ? 276. : -158.), User.Position.Y - 345., Melee ? 105. : 163.);
+        FVector Close(User.Position.X + Side * (Melee ? 276. : -158.), User.Position.Y - 345., Melee ? 105. : 163.);
+        switch (User.Hero)
+        {
+        case Hanuman: Close+=FVector(-Side*180,-145,100*Charge); break;
+        case Kumbhakarna: Close+=FVector(Side*60,-190,-48); break;
+        case Ravana: Close+=FVector(-Side*220*Charge,-110,65*Charge); break;
+        case Lakshmana: Close+=FVector(Side*195,-110,-28); break;
+        case Meghnad: Close+=FVector(220*Side*Charge,-105,54); break;
+        default: break;
+        }
         Desired = FMath::Lerp(Close, FVector(Center,-FMath::Max(610., Separation * 1.35 + 240.),141.), Release);
         Focus = FMath::Lerp(FVector(User.Position.X + Side * (Melee ? 0. : 63.),User.Position.Y,AimHeight), FVector(Center,0,119),Release);
         Fov = FMath::Lerp(47.f, 51.f, Release);
@@ -1146,7 +1253,8 @@ void ALankaMode::RunCaptureSequence()
         Reset(Battle.Units[1], FVector(150, -10, 0));
         Battle.Units[0].Meter = 100;
         Battle.Units[0].Current = Battle.Units[0].Style().Archer ? Duel::Move::Brahmastra : Duel::Move::Nightfall;
-        Battle.Units[0].Frame = 40;
+        Battle.Units[0].Frame = FMath::RoundToInt(Battle.Units[0].Timing().Startup*.78f);
+        if (Battle.Units[0].Hero==Hanuman) { Battle.Units[0].Position.Z=92; }
         SetCaptureCamera(FVector(0, -560, 150), FVector(10, 0, 128), 56);
         Shoot(TEXT("RamaBrahmastra"));
         break;
@@ -1154,7 +1262,7 @@ void ALankaMode::RunCaptureSequence()
         Reset(Battle.Units[0], FVector(-125, 10, 0));
         Reset(Battle.Units[1], FVector(150, -10, 0));
         Battle.Units[0].Current = Battle.Units[0].Style().Archer ? Duel::Move::Brahmastra : Duel::Move::Nightfall;
-        Battle.Units[0].Frame = 52;
+        Battle.Units[0].Frame = Battle.Units[0].Timing().Startup+2;
         Battle.Shots.clear();
         if (Battle.Units[0].Style().Archer) { Battle.Shots.push_back({Point{20, 0, 147}, 0, 1, 7, Duel::Move::Brahmastra}); }
         SetCaptureCamera(FVector(0, -370, 154), FVector(15, 0, 132), 58);
@@ -1219,6 +1327,12 @@ void ALankaMode::RecordFrame(float DeltaSeconds)
             MaxSpikeMs = FMath::Max(MaxSpikeMs, Ms);
             UE_LOG(LogTemp, Warning, TEXT("DHARMA SPIKE frame=%d ms=%.1f"), FrameIndex, Ms);
         }
+        if (!Tour && Ms > 20.f)
+        {
+            SlowFrames.Add({FrameIndex, Matches+1, static_cast<int32>(Battle.Ticks),
+                static_cast<int32>(Battle.Hits), static_cast<int32>(Battle.Shots.size()),
+                Particles.Num(), Rings.Num(), Ms, InUltimate});
+        }
         FrameTimes.Add(Ms);
         if (FrameTimes.Num() % 60 == 1)
         {
@@ -1237,6 +1351,18 @@ void ALankaMode::FinishBenchmark()
 {
     if (FrameTimes.Num())
     {
+        // Defer formatting and disk access until the last match has ended.
+        if (!Tour)
+        {
+            FString Delays(TEXT("Frame,Match,Tick,Contacts,Shots,Particles,Rings,Ms,Ultimate\n"));
+            for (const FSlowFrame& Row : SlowFrames)
+            {
+                Delays += FString::Printf(TEXT("%d,%d,%d,%d,%d,%d,%d,%.3f,%d\n"),Row.Number,
+                    Row.MatchNumber,Row.Tick,Row.Contacts,Row.Shots,Row.Particles,Row.Rings,
+                    Row.Milliseconds,int32(Row.Ultimate));
+            }
+            FFileHelper::SaveStringToFile(Delays,*FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("DuelSlowFrames.csv")));
+        }
         FrameTimes.Sort();
         const int32 Count = FrameTimes.Num();
         const int32 Tail = (Count + 99) / 100;

@@ -49,19 +49,30 @@ private:
     void Navigate(Duel::Phase Phase);
     void CreateStage();
     UPROPERTY()
-    TObjectPtr<USoundBase> Foley[6];
+    TObjectPtr<USoundBase> Foley[12];
     void Sound(int32 Cue, FVector At, float Gain, float Pitch = 1.f);
     void CreateFighters();
     void SelectHero(int32 Slot, int32 Hero);
     void LoadPair(int32 First, int32 Second);
     Duel::Input PendingSecond;
     int32 Loaded[2] = {-1,-1};
-    bool Tour = false;
+    bool Tour = false, AbilityTest = false;
+    int32 AbilityRun = 0;
+    UPROPERTY()
+    TArray<TObjectPtr<UNiagaraSystem>> DivineHits;
     int32 Showcase = -1;
     void Present(float DeltaSeconds);
     void StepSimulation();
     void Impact(const Duel::Contact& Event);
     void UpdateEffects(float DeltaSeconds);
+    void EquipNative(int32 Slot, USkeletalMeshComponent* Body);
+    void DrawDivineGear(float Time);
+    UPROPERTY()
+    TArray<TObjectPtr<UInstancedStaticMeshComponent>> Relics;
+    UPROPERTY()
+    TArray<TObjectPtr<UInstancedStaticMeshComponent>> Elements;
+    FVector LastEdge[2] = {};
+    bool HasEdge[2] = {};
     void UpdateMatte(float Fov);
     void SaveControls();
     void ApplyFullscreen();
@@ -99,6 +110,14 @@ private:
     UPROPERTY()
     TObjectPtr<UInstancedStaticMeshComponent> Seals[3];
     UPROPERTY()
+    TObjectPtr<UInstancedStaticMeshComponent> Wakes[3];
+    UPROPERTY()
+    TObjectPtr<UInstancedStaticMeshComponent> Bursts[3];
+    UPROPERTY()
+    TObjectPtr<UInstancedStaticMeshComponent> CinderFan;
+    struct HitFlare { FVector At; float Age, Radius; int32 Tint; };
+    TArray<HitFlare> HitFlares;
+    UPROPERTY()
     TObjectPtr<APointLight> FlashLight;
     UPROPERTY()
     TObjectPtr<APointLight> LampLights[2];
@@ -126,6 +145,13 @@ private:
     float IntroBlend = 1.0f;
     FRandomStream Effects{1776};
     TArray<float> FrameTimes;
+    struct FSlowFrame
+    {
+        int32 Number, MatchNumber, Tick, Contacts, Shots, Particles, Rings;
+        float Milliseconds;
+        bool Ultimate;
+    };
+    TArray<FSlowFrame> SlowFrames;
     FKey Keyboard[12], Gamepad[12];
     UPROPERTY()
     TObjectPtr<UStaticMeshComponent> Sword;

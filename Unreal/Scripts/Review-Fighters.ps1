@@ -1,7 +1,7 @@
 ﻿param([ValidateSet("Screens","Measure","Video","Tour")] [string] $Mode="Screens",[ValidateRange(0,3)][int] $Quality=2,
-      [ValidateRange(15,60)][int] $Seconds=45,[ValidateRange(-1,5)][int] $Hero=-1,[switch]$Cap60)
+      [ValidateRange(15,60)][int] $Seconds=45,[ValidateRange(-1,5)][int] $Hero=-1,[switch]$Cap60,[switch]$NativePreview,[switch]$Abilities)
 $ErrorActionPreference="Stop"
-$exe=Resolve-Path "$PSScriptRoot/../Build/Radiance/Windows/Dharmayudha/Binaries/Win64/Dharmayudha-Win64-Shipping.exe"
+$exe=Resolve-Path "$PSScriptRoot/../Build/DivineDuel/Windows/Dharmayudha/Binaries/Win64/Dharmayudha-Win64-Shipping.exe"
 $built=Resolve-Path "$PSScriptRoot/../Binaries/Win64/Dharmayudha-Win64-Shipping.exe"
 if((Get-FileHash $exe).Hash -ne (Get-FileHash $built).Hash){throw "Staged executable differs from latest Shipping build"}
 $run=(Get-Date -Format "yyyyMMdd-HHmmss-fff")+"-hero$Hero"
@@ -10,6 +10,8 @@ Write-Host "Evidence directory $results"
 New-Item -ItemType Directory -Force -Path $results | Out-Null
 $saved=Join-Path $env:LOCALAPPDATA "Dharmayudha/Saved"
 $flags="-windowed -ForceRes -ResX=1920 -ResY=1080 -unattended -d3d12 -DharmaQuality=$Quality"
+if($Abilities){ $flags+=" -DharmaAbilities" }
+if($NativePreview){ $flags+=" -DharmaNativePreview" }
 if($Cap60){ $flags+=" -DharmaCap60" }
 if($Hero -ge 0 -and $Mode -ne "Tour"){ $flags+=" -DharmaHero=$Hero" }
 if($Mode -eq "Tour"){ $flags+=" -DharmaTour" }
@@ -61,6 +63,9 @@ if($Mode -eq "Screens"){
         $matches.Line|Set-Content "$results/Matchups.txt"
         return
     }
+    $delays=Get-Item "$saved/DuelSlowFrames.csv"
+    if($delays.LastWriteTime -lt $start){throw "Stale frame trace"}
+    Copy-Item $delays.FullName $results
     Copy-Item $report.FullName $results
     Get-Content $report.FullName
 }

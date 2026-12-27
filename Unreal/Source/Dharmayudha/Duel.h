@@ -75,7 +75,7 @@ struct Fighter
     Point Position{};
     Move Current = Move::None, Buffer = Move::None;
     int HP = 100, Meter = 0, Wins = 0, Facing = 1, Frame = 0, Stun = 0, Block = 0,
-          StunDuration = 0, Chain = 0, TTL = 0, Escape = 0, Walk = 0, GuardAge = 0, Dodge = 0;
+          BindFrames = 0, StunDuration = 0, Chain = 0, TTL = 0, Escape = 0, Walk = 0, GuardAge = 0, Dodge = 0;
     float Vertical = 0;
     double DodgeX = 0, DodgeY = 0, Warped = 0;
     int DodgeTTL = 0;

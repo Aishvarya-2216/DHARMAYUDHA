@@ -25,6 +25,9 @@ using namespace Duel;
 
 namespace
 {
+constexpr int32 Aura[] = {0,2,0,2,1,1};
+const FLinearColor Radiance[] = {FLinearColor(1.f,.43f,.085f), FLinearColor(.055f,.51f,1.f), FLinearColor(1.f,.095f,.025f)};
+
 UMaterialInterface* StageMaterial(const TCHAR* Name)
 {
     const FString Path = FString::Printf(TEXT("/Game/Lanka/Materials/%s.%s"), Name, Name);
@@ -62,6 +65,8 @@ void Beam(UInstancedStaticMeshComponent* Mesh, const FVector& A, const FVector& 
 // A broken, tapered perimeter keeps feet and impact poses visible.
 void ShockFront(UInstancedStaticMeshComponent* Mesh, const FVector& Centre, double Radius, float Width, double Phase)
 {
+    TArray<FTransform> Segments;
+    Segments.Reserve(56);
     for (int32 I = 0; I < 64; ++I)
     {
         if (I % 16 >= 14) { continue; }
@@ -69,8 +74,11 @@ void ShockFront(UInstancedStaticMeshComponent* Mesh, const FVector& Centre, doub
         const double B = A + PI / 32.0;
         const FVector Start = Centre + FVector(FMath::Cos(A), FMath::Sin(A), 0) * Radius;
         const FVector End = Centre + FVector(FMath::Cos(B), FMath::Sin(B), 0) * Radius;
-        Beam(Mesh, Start, End, Width * (1.f - (I % 16) / 16.f));
+        const FVector Delta = End-Start;
+        const float Thickness = Width*(1.f-(I%16)/16.f);
+        Segments.Emplace(Delta.Rotation(),(Start+End)*.5,FVector(Delta.Size()/100.,Thickness,Thickness));
     }
+    Mesh->AddInstances(Segments,false,true,false);
 }
 
 // Artist-authored modules use centimetres and retain their common Blender origin.
@@ -87,10 +95,205 @@ UInstancedStaticMeshComponent* TerraceModule(AActor* Owner, const TCHAR* Name, c
 }
 }
 
+void ALankaMode::EquipNative(int32 Slot, USkeletalMeshComponent* Body)
+{
+    HasEdge[Slot]=false;
+    const int32 Hero=Battle.Units[Slot].Hero;
+    // Override only the local component. Shared Fab materials and source meshes stay intact.
+    const auto Names=Body->GetMaterialSlotNames();
+    for (int32 I=0; I<Names.Num(); ++I)
+    {
+        const FString Label=Names[I].ToString();
+        if (Label.Contains(TEXT("_Weapon")) || Label.Contains(TEXT("SwordShield")) ||
+            (Hero==Kumbhakarna && Label.Contains(TEXT("Steel_Shield"))))
+        {
+            Body->SetMaterial(I,StageMaterial(TEXT("HiddenGear")));
+        }
+    }
+    if (Hero==Rama)
+    {
+        for (FName Bone : {FName(TEXT("sword_bottom")), FName(TEXT("shield_inner")), FName(TEXT("shield_outer"))})
+        {
+            Body->HideBoneByName(Bone,EPhysBodyOp::PBO_None);
+        }
+    }
+}
+
+void ALankaMode::DrawDivineGear(float Time)
+{
+    for (auto& Mesh : Relics) { Mesh->ClearInstances(); }
+    for (auto& Mesh : Elements) { Mesh->ClearInstances(); }
+    for (int32 I=0; I<2; ++I)
+    {
+        auto* Body=Rig[I].Get();
+        if (!Body) { continue; }
+        const Fighter& U=Battle.Units[I];
+        const FVector Center=Body->GetComponentLocation();
+        const double Side=U.Facing;
+        const FVector Aim(Side,0,0);
+        const bool Attacking=U.Current!=Move::None;
+        const bool Ultimate=IsUltimate(U.Current);
+        const float T=Attacking ? U.Frame/float(FMath::Max(1,U.Timing().Startup)) : 0.f;
+        if (U.BindFrames)
+        {
+            for (int32 Strand=0; Strand<2; ++Strand)
+            {
+                FVector Last=Center;
+                for (int32 J=0; J<=84; ++J)
+                {
+                    const double A=Time*4.+J*.23+Strand*PI;
+                    const FVector P=Center+FVector(51.*FMath::Cos(A),38.*FMath::Sin(A),18.+J*1.67);
+                    if (J) { Beam(Elements[1],Last,P,.024f+.009f*FMath::Sin(A)); }
+                    Last=P;
+                }
+                Ball(Elements[1],Last.X,Last.Y,Last.Z,7.);
+            }
+        }
+        if (U.Hero==Ravana && Ultimate && T>.6f && T<1.45f)
+                {
+                    for (int32 K=0; K<3; ++K)
+                    {
+                        FVector Last;
+                        for (int32 J=0; J<=38; ++J)
+                        {
+                            const double A=(J-19)*.067;
+                            const double R=100+K*8+126*(T-.6);
+                            const FVector P=Center+FVector(Side*R*FMath::Cos(A),-16+K*7,113+93*FMath::Sin(A));
+                            if (J) { Beam(Elements[K==1 ? 4 : 3],Last,P,.036f*(1.f-FMath::Abs(J-19)/20.f)); }
+                            Last=P;
+                        }
+                    }
+                }
+        if (Body->GetFName()!=TEXT("NativeFighter")) { continue; }
+        const auto Palm=[&](bool Left)
+        {
+            const FName HandBone(Left ? TEXT("hand_l") : TEXT("hand_r"));
+            const FName Finger(Left ? TEXT("middle_01_l") : TEXT("middle_01_r"));
+            return Body->DoesSocketExist(Finger) ? FMath::Lerp(Body->GetSocketLocation(HandBone),Body->GetSocketLocation(Finger),.76) :
+                Body->GetSocketLocation(HandBone);
+        };
+        const FVector Grip=Palm(U.Style().Archer);
+        const FVector Right=Palm(false);
+        if (U.Style().Archer)
+        {
+            const bool Drawing=Attacking && U.Timing().Reach==0;
+            const float Size=U.Hero==Lakshmana ? .77f : U.Hero==Meghnad ? .84f : .92f;
+            const float Tilt=Drawing ? 0.f : 22.f;
+            const FRotator Angle(Tilt,Side>0 ? 0.f : 180.f,0);
+            const FTransform Bow(Angle,Grip,FVector(Size));
+            Relics[0]->AddInstance(Bow,true);
+            const FVector Brace=Bow.TransformPosition(FVector(-18.2,0,0));
+            const float Draw=Drawing ? T<1.f ? FMath::SmoothStep(.04f,.78f,T) :
+                .07f*FMath::Sin((T-1.f)*74.f)*FMath::Exp(-14.f*(T-1.f)) : 0.f;
+            const FVector Nock=FMath::Lerp(Brace,Right,Draw);
+            for (double Z : {-87.5,87.5})
+            {
+                Beam(Elements[0],Bow.TransformPosition(FVector(-18.2,0,Z)),Nock,.0038f);
+            }
+            if (Drawing && T<1.f)
+            {
+                const FVector Dir=(Grip-Nock).GetSafeNormal();
+                const FVector Head=Nock+Dir*94;
+                Relics[1]->AddInstance(FTransform(Dir.Rotation(),Head),true);
+                if (Ultimate) { Beam(Elements[U.Hero==Meghnad ? 1 : U.Hero==Lakshmana ? 2 : 5],Nock,Head,.009f); }
+            }
+            if (U.Hero==Meghnad && Ultimate && T<1.)
+            {
+                for (int32 J=0; J<2; ++J)
+                {
+                    FVector Last=Center;
+                    for (int32 K=0; K<=48; ++K)
+                    {
+                        const double A=Time*6+K*.24+J*PI;
+                        const FVector P=Center+FVector(62*FMath::Cos(A),46*FMath::Sin(A),K*4.);
+                        if (K) { Beam(Elements[J ? 1 : 4],Last,P,.017f); }
+                        Last=P;
+                    }
+                }
+            }
+        }
+        else
+        {
+            const bool Giant=U.Hero==Kumbhakarna;
+            const bool King=U.Hero==Ravana;
+            const int32 Tool=Giant ? 3 : King ? 4 : 2;
+            const double Size=Giant ? 1.18 : King ? 1.08 : 1.;
+            const FVector Finger=Body->GetSocketLocation(TEXT("index_01_r"))-Body->GetSocketLocation(TEXT("pinky_01_r"));
+            FVector Axis=Finger.SizeSquared()>1. ? Finger.GetSafeNormal() : FVector::UpVector;
+            if (!Attacking && !U.Stun) { Axis=(FVector::UpVector*.86+Aim*.45).GetSafeNormal(); }
+            if (Ultimate)
+            {
+                const double Stroke=King && T<.66 ? FMath::Fmod(T*3.,1.) : FMath::SmoothStep(.62,1.06,double(T));
+                const double Angle=Giant ? FMath::Lerp(.65,-.34,Stroke) : 1.32-Stroke*1.94;
+                Axis=FVector(Side*FMath::Cos(Angle),.06,FMath::Sin(Angle)).GetSafeNormal();
+            }
+            if (Giant && !Attacking) { Axis=FVector(.88*Side,0,.48); }
+            const FTransform Pose(FRotationMatrix::MakeFromZY(Axis,FVector(0,Side,0)).ToQuat(),Right,FVector(Size));
+            Relics[Tool]->AddInstance(Pose,true);
+            const FVector Tip=Pose.TransformPosition(FVector(King ? 31 : 0,0,Giant ? 179 : King ? 125 : 96));
+            if (HasEdge[I] && Attacking && FVector::DistSquared(LastEdge[I],Tip)<220.*220.)
+            {
+                for (int32 N=0; N<4; ++N)
+                {
+                    const double F=1.-N*.087;
+                    Beam(King ? Elements[3].Get() : Elements[5].Get(),FMath::Lerp(Right,LastEdge[I],F),FMath::Lerp(Right,Tip,F),.014f-N*.002f);
+                }
+            }
+            LastEdge[I]=Tip;
+            HasEdge[I]=Attacking;
+            if (Giant && Ultimate && T>.87 && T<1.65)
+            {
+                const FVector Strike(Center.X+Side*128,Center.Y,3.);
+                for(int32 J=0; J<9; ++J)
+                {
+                    FVector Last=Strike;
+                    const double A=J*2.4;
+                    for(int32 K=1; K<6; ++K)
+                    {
+                        const double Radius=K*34.*FMath::Clamp((T-.87)*4.,0.,1.);
+                        const double B=A+.09*FMath::Sin(J*8.+K*5.);
+                        const FVector P=Strike+FVector(Radius*FMath::Cos(B),Radius*FMath::Sin(B),0);
+                        Beam(Elements[3],Last,P,.018f*(6-K)/5.f);
+                        Last=P;
+                    }
+                }
+            }
+            if (King)
+            {
+                const FVector Head=Body->GetSocketLocation(TEXT("head"));
+                const FRotator Face(0,-Side*148.,0);
+                for (int32 J=0; J<9; ++J)
+                {
+                    const float Reaction=Ultimate ? FMath::Sin(T*8.f-J*.55f)*7.f : 0.f;
+                    Relics[5+J]->AddInstance(FTransform(FRotator(Reaction,Face.Yaw+Reaction,0),
+                        Head+FVector(0,8,4+Reaction*.47),FVector(1.18)),true);
+                }
+
+            }
+            else if (Ultimate && !Giant)
+            {
+                for (int32 K=0; K<3; ++K)
+                {
+                    FVector Last;
+                    for (int32 J=0; J<=42; ++J)
+                    {
+                        const double A=Time*9.+K*2.094+J*.168;
+                        const double R=52.+J*1.42;
+                        const FVector P=FVector(Center.X,Center.Y,0)+FVector(R*FMath::Cos(A),R*FMath::Sin(A),6.+J*(Center.Z+118.)/42.);
+                        if (J) { Beam(Elements[5],Last,P,.012f); }
+                        Last=P;
+                    }
+                }
+            }
+        }
+
+    }
+}
+
 void ALankaMode::CreateStage()
 {
     AActor* Architecture = GetWorld()->SpawnActor<AActor>();
-    auto* Floor = TerraceModule(Architecture, TEXT("TerraceSlab"), TEXT("DampSlate"));
+    auto* Floor = TerraceModule(Architecture, TEXT("TerraceSlab"), TEXT("RainSlate"));
     auto* Railing = TerraceModule(Architecture, TEXT("LionCourtRail"), TEXT("CarvedBasalt"));
     auto* Jali = TerraceModule(Architecture, TEXT("LotusJali"), TEXT("BurnishedBrass"));
     auto* Inlay = TerraceModule(Architecture, TEXT("SuryaInlay"), TEXT("BurnishedBrass"));
@@ -199,8 +402,16 @@ void ALankaMode::CreateStage()
     Grade->Settings.AutoExposureBias = -0.15f;
     Grade->Settings.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
     Grade->Settings.AutoExposureApplyPhysicalCameraExposure = false;
+    Grade->Settings.bOverride_ReflectionMethod = true;
+    Grade->Settings.ReflectionMethod = EReflectionMethod::ScreenSpace;
+    Grade->Settings.bOverride_ScreenSpaceReflectionIntensity = true;
+    Grade->Settings.ScreenSpaceReflectionIntensity = 72.f;
+    Grade->Settings.bOverride_ScreenSpaceReflectionQuality = true;
+    Grade->Settings.ScreenSpaceReflectionQuality = 52.f;
+    Grade->Settings.bOverride_ScreenSpaceReflectionMaxRoughness = true;
+    Grade->Settings.ScreenSpaceReflectionMaxRoughness = .42f;
     Grade->Settings.bOverride_BloomIntensity = true;
-    Grade->Settings.BloomIntensity = 0.6f;
+    Grade->Settings.BloomIntensity = 0.39f;
     Grade->Settings.bOverride_VignetteIntensity = true;
     Grade->Settings.VignetteIntensity = 0.23f;
     Grade->Settings.bOverride_FilmGrainIntensity = true;
@@ -219,16 +430,34 @@ void ALankaMode::CreateStage()
     // Broad cool bounce across the fighting lane, independent of camera cuts.
     for (int32 Side : {-1, 1})
     {
-        auto* Bounce = GetWorld()->SpawnActor<APointLight>(FVector(Side * 320, -285, 235), FRotator::ZeroRotator);
+        auto* Bounce = GetWorld()->SpawnActor<APointLight>(FVector(Side * 235, -230, 235), FRotator::ZeroRotator);
         auto* Fill = CastChecked<UPointLightComponent>(Bounce->GetLightComponent());
         Fill->SetMobility(EComponentMobility::Movable);
         Fill->SetLightColor(FLinearColor(0.73f, 0.83f, 1.0f));
-        Fill->SetIntensity(17200.f);
+        Fill->SetIntensity(16600.f);
+        Fill->SetSpecularScale(.36f);
         Fill->SetSourceRadius(95.f);
         Fill->SetAttenuationRadius(855.f);
         Fill->SetCastShadows(false);
     }
 
+    // The lower flight extends the painted palace into the world behind the duel.
+    // Each tread is a reused bevelled terrace slab with a shallow, shadowed riser.
+    for (int32 Step=0; Step<6; ++Step)
+    {
+        for (int32 Column=-2; Column<=2; ++Column)
+        {
+            Place(Floor,FVector(Column*120,395+Step*39,8+Step*9),FVector(.8,.265,1.16));
+        }
+    }
+    auto* Mist=Instances(Architecture,TEXT("StairMist"),TEXT("Plane"),TEXT("StairMist"));
+    auto* Smoke=Instances(Architecture,TEXT("AmberSmoke"),TEXT("Plane"),TEXT("AmberSmoke"));
+    auto* Shafts=Instances(Architecture,TEXT("SunShaft"),TEXT("Plane"),TEXT("SunShaft"));
+    for (auto* Layer : {Mist,Smoke,Shafts}) { Layer->SetCastShadow(false); Layer->SetReceivesDecals(false); }
+    Place(Mist,FVector(0,348,49),FVector(11.,1.48,1),0,90);
+    Place(Mist,FVector(0,645,159),FVector(15.,3.6,1),0,90);
+    Place(Shafts,FVector(185,562,256),FVector(5.,6.,1),0,90);
+    Place(Shafts,FVector(-166,523,290),FVector(2.1,5.,1),0,90);
     auto* Lamps = TerraceModule(Architecture, TEXT("Deepam"), TEXT("TempleBronze"));
     auto* Flames = Instances(Architecture, TEXT("LampFlames"), TEXT("Plane"), TEXT("LivingFlame"));
     Flames->SetCastShadow(false);
@@ -244,6 +473,15 @@ void ALankaMode::CreateStage()
                 const FVector Scale(0.82 - 0.08 * Layer, 0.94 - 0.11 * Layer, 1);
                 Place(Flames, Base + FVector(0, 0, 109 + Scale.Y * 50), Scale, 60.f * Layer, 90.f);
             }
+        }
+        Place(Smoke,FVector(Side*353,300,254),FVector(1.95,3.05,1),0,90);
+        // Smaller lamps along the landing read at a second depth behind the fighters.
+        for (int32 Step : {1,5})
+        {
+            const FVector At(Side*258,395+Step*39,8+Step*9);
+            Place(Lamps,At,FVector(.52));
+            Place(Flames,At+FVector(0,0,79),FVector(.42,.48,1),0,90);
+            Place(Smoke,At+FVector(0,0,139),FVector(1.06,1.67,1),0,90);
         }
         auto* Lamp = GetWorld()->SpawnActor<APointLight>(FVector(Side * 354, 286, 149), FRotator::ZeroRotator);
         LampLights[Side > 0] = Lamp;
@@ -262,8 +500,9 @@ void ALankaMode::CreateStage()
         auto* Rim = GetWorld()->SpawnActor<APointLight>(FVector(Side * 170, 260, 215), FRotator::ZeroRotator);
         auto* Light = CastChecked<UPointLightComponent>(Rim->GetLightComponent());
         Light->SetMobility(EComponentMobility::Movable);
-        Light->SetLightColor(FLinearColor(1.f, .52f, .22f));
-        Light->SetIntensity(14800.f);
+        Light->SetLightColor(Side < 0 ? FLinearColor(.28f,.56f,1.f) : FLinearColor(1.f,.52f,.22f));
+        Light->SetIntensity(17500.f);
+        Light->SetSpecularScale(.52f);
         Light->SetSourceRadius(36.f);
         Light->SetAttenuationRadius(575.f);
         Light->SetCastShadows(false);
@@ -275,10 +514,38 @@ void ALankaMode::CreateStage()
     FlashComponent->SetMobility(EComponentMobility::Movable);
     FlashComponent->SetLightColor(FLinearColor(1.0f, 0.72f, 0.34f));
     FlashComponent->SetIntensity(0.0f);
-    FlashComponent->SetAttenuationRadius(1800.0f);
+    FlashComponent->SetAttenuationRadius(420.0f);
     FlashComponent->SetCastShadows(false);
 
     AActor* VFX = GetWorld()->SpawnActor<AActor>();
+    const TCHAR* GearNames[]={TEXT("Kodanda"),TEXT("DivineArrow"),TEXT("Gada"),TEXT("Shula"),TEXT("Chandrahasa"),
+        TEXT("Crest0"),TEXT("Crest1"),TEXT("Crest2"),TEXT("Crest3"),TEXT("Crest4"),TEXT("Crest5"),TEXT("Crest6"),TEXT("Crest7"),TEXT("Crest8")};
+    auto* CrownFinish=StageMaterial(TEXT("CrownFinish"));
+    for (const TCHAR* Label : {TEXT("SolarImpact"),TEXT("BladeImpact"),TEXT("GadaImpact"),
+        TEXT("ShulaImpact"),TEXT("ThunderImpact"),TEXT("BindImpact")})
+    {
+        const FString Path=FString::Printf(TEXT("/Game/Lanka/Production/%s.%s"),Label,Label);
+        DivineHits.Add(LoadObject<UNiagaraSystem>(nullptr,*Path));
+    }
+    for (const TCHAR* Name : GearNames)
+    {
+        auto* Part=NewObject<UInstancedStaticMeshComponent>(VFX,FName(Name));
+        const FString Path=FString::Printf(TEXT("/Game/Lanka/Divine/%s.%s"),Name,Name);
+        Part->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
+        const int32 K=Relics.Num();
+        Part->SetMaterial(0,K>=5 && CrownFinish ? CrownFinish : StageMaterial(K==3 || K==4 ? TEXT("ShulaSteel") : TEXT("BladeBronze")));
+        Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Part->SetMobility(EComponentMobility::Movable);
+        Part->SetCastShadow(K<5);
+        Part->RegisterComponent();
+        Relics.Add(Part);
+    }
+    for (const TCHAR* Finish : {TEXT("BowCord"),TEXT("SerpentEnergy"),TEXT("StormEnergy"),TEXT("WrathEnergy"),TEXT("ShadowEnergy"),TEXT("SpiritWind")})
+    {
+        auto* Part=Instances(VFX,Finish,TEXT("Cube"),Finish);
+        Part->SetCastShadow(false);
+        Elements.Add(Part);
+    }
     const TCHAR* Tints[] = {TEXT("Solar"), TEXT("Moon"), TEXT("Crimson")};
     for (int32 I = 0; I < 3; ++I)
     {
@@ -286,9 +553,17 @@ void ALankaMode::CreateStage()
         const FString SealName = FString(Tints[I]) + TEXT("Seal");
         Veils[I] = Instances(VFX,*GlowName,TEXT("Plane"),*GlowName);
         Seals[I] = Instances(VFX,*SealName,TEXT("Plane"),*SealName);
+        const FString WakeName = FString(Tints[I]) + TEXT("Wake");
+        const FString BurstName = FString(Tints[I]) + TEXT("Burst");
+        Wakes[I] = Instances(VFX,*WakeName,TEXT("Plane"),*WakeName);
+        Bursts[I] = Instances(VFX,*BurstName,TEXT("Plane"),*BurstName);
+        Wakes[I]->SetCastShadow(false);
+        Bursts[I]->SetCastShadow(false);
         Veils[I]->SetCastShadow(false);
         Seals[I]->SetCastShadow(false);
     }
+    CinderFan=Instances(VFX,TEXT("CinderFan"),TEXT("Plane"),TEXT("CinderFan"));
+    CinderFan->SetCastShadow(false);
     Fire = Instances(VFX, TEXT("FireFX"), TEXT("Cube"), TEXT("Ember"));
     Water = Instances(VFX, TEXT("WaterFX"), TEXT("Cube"), TEXT("Water"));
     // Gold streaks, motes and sparks use stretched spheres; the deep-orange "Flame"
@@ -357,7 +632,14 @@ void ALankaMode::Impact(const Contact& Event)
         {
             Burst(CourtImpact, FVector(At.X, At.Y + 18., 3.), Ultimate ? .50 : .28);
         }
-        if (Ultimate && !Guarded && !Parried) { Burst(AstraImpact, At, .68); }
+        if (Ultimate && !Guarded && !Parried)
+        {
+            const int32 Hero=Battle.Units[Event.Owner].Hero;
+            const bool Ground=Hero==Hanuman || Hero==Kumbhakarna;
+            const double Scale[]={.23,.45,.44,.66,.43,.52};
+            Burst(DivineHits[Hero],Ground ? FVector(At.X,At.Y,4.) : At,Scale[Hero]);
+            if (Hero==Rama) { Burst(AstraImpact, At, .38); }
+        }
     }
     if (Dust && Quality > 0 && (Heavy || Data(Event.Which).Level == Height::Low))
     {
@@ -365,6 +647,14 @@ void ALankaMode::Impact(const Contact& Event)
             FVector(Event.Position.X, Event.Position.Y + 22, 16), FRotator::ZeroRotator, FVector(0.8f),
             true, true, ENCPoolMethod::AutoRelease);
     }
+    const int32 Hue = Guarded || Parried ? 1 : Aura[Battle.Units[Event.Owner].Hero];
+    if (HitFlares.Num() < 8)
+    {
+        HitFlares.Add({At,0.f,Ultimate ? 2.8f : Heavy ? 1.9f : 1.15f,Hue});
+    }
+    FlashLight->SetActorLocation(At + FVector(0,-55,0));
+    CastChecked<UPointLightComponent>(FlashLight->GetLightComponent())->SetLightColor(Radiance[Hue]);
+    FlashPower = FMath::Max(FlashPower,11000.f);
     const int32 Kind = Parried ? 3 : (Guarded ? 1 : (Ultimate || Heavy ? 3 : 2));
     const int32 Count = (Parried ? 24 : (Ultimate ? 56 : (Heavy ? 26 : 14))) + Quality * 6;
     for (int32 Index = 0; Index < Count && Particles.Num() < 320; ++Index)
@@ -404,6 +694,7 @@ void ALankaMode::UpdateEffects(float DeltaSeconds)
     Ring->ClearInstances();
     Orbs->ClearInstances();
     CoreOrbs->ClearInstances();
+    CinderFan->ClearInstances();
     const float Dt = FMath::Min(DeltaSeconds, 0.05f);
     const float Time = GetWorld()->GetTimeSeconds();
 
@@ -411,12 +702,29 @@ void ALankaMode::UpdateEffects(float DeltaSeconds)
     {
         Veils[I]->ClearInstances();
         Seals[I]->ClearInstances();
+        Wakes[I]->ClearInstances();
+        Bursts[I]->ClearInstances();
     }
     for (int32 Side : {-1,1})
     {
+        for (int32 Step : {1,5})
+        {
+            Place(Veils[0],FVector(Side*258,383+Step*39,86+Step*9),FVector(1.35),0,90);
+        }
         const double Pulse = 1.65 + .09*FMath::Sin(Time*8 + Side);
         Place(Veils[0], FVector(Side*354,260,154), FVector(Pulse,Pulse*1.18,1),0,90);
     }
+
+    for (int32 I=HitFlares.Num()-1; I>=0; --I)
+    {
+        HitFlare& Hit=HitFlares[I];
+        const float Scale=Hit.Radius*FMath::Square(1.f-Hit.Age/.18f);
+        Place(Bursts[Hit.Tint],Hit.At+FVector(0,-35,0),FVector(Scale),0,90);
+        Hit.Age+=Dt;
+        if (Hit.Age>=.18f) { HitFlares.RemoveAtSwap(I); }
+    }
+
+    DrawDivineGear(Time);
 
     // Free-flying sparks and embers.
     for (int32 Index = Particles.Num() - 1; Index >= 0; --Index)
@@ -451,13 +759,57 @@ void ALankaMode::UpdateEffects(float DeltaSeconds)
         const bool Blue = Projectile.Which == Move::Varunastra;
         const bool Ultimate = Projectile.Which == Move::Brahmastra;
         const FVector Tip(Projectile.Tip.X, Projectile.Tip.Y, Projectile.Tip.Z);
-        Place(Veils[Blue ? 1 : 0], Tip, FVector(Ultimate ? 2.6 : 1.1),0,90);
+        const int32 Hue = Blue ? 1 : Ultimate ? Aura[Battle.Units[Projectile.Owner].Hero] : 0;
+        const int32 Archer=Battle.Units[Projectile.Owner].Hero;
+        Relics[1]->AddInstance(FTransform(FRotator(0,Projectile.Direction<0 ? 180.f : 0.f,0),Tip),true);
+        if (Ultimate && Archer!=Rama)
+        {
+            const bool Snare=Archer==Meghnad;
+            auto* FX=Elements[Snare ? 1 : 2].Get();
+            for (int32 Branch=0; Branch<3; ++Branch)
+            {
+                FVector Last=Tip;
+                for (int32 K=1; K<=22; ++K)
+                {
+                    const double A=Time*11.+Branch*2.094+K*.52;
+                    const double Jitter=Snare ? 1. : FMath::Sin(K*37.+Time*46.);
+                    const FVector P=Tip+FVector(-K*Projectile.Direction*6.,K*FMath::Sin(A)*.83,K*FMath::Cos(A)*Jitter);
+                    Beam(FX,Last,P,.018f);
+                    if (!Snare && K%6==4) { Beam(FX,P,P+FVector(-12*Projectile.Direction,7,29*Jitter),.011f); }
+                    Last=P;
+                }
+            }
+            FlashLight->SetActorLocation(Tip);
+            CastChecked<UPointLightComponent>(FlashLight->GetLightComponent())->SetLightColor(Snare ? FLinearColor(.02f,1.f,.35f) : Radiance[1]);
+            FlashPower=FMath::Max(FlashPower,36000.f);
+            continue;
+        }
+        Place(Veils[Hue],Tip,FVector(Ultimate ? 1.5 : .8),0,90);
+        const float TrailLength = Ultimate ? 186.f : 115.f;
+        Place(Wakes[Hue], Tip-FVector(Projectile.Direction*TrailLength*.5,0,0),
+            FVector(TrailLength*.01,Ultimate ? .79 : .5,1),Projectile.Direction<0 ? 180.f : 0.f,90);
+        Place(Bursts[Hue],Tip,FVector(Ultimate ? .95 : .65),0,90);
+        CastChecked<UPointLightComponent>(FlashLight->GetLightComponent())->SetLightColor(Radiance[Hue]);
         const FVector Tail = Tip - FVector(Projectile.Direction * (Ultimate ? 135.0 : 95.0), 0, 0);
         Beam(Blue ? Water.Get() : Sparks.Get(), Tail, Tip, Ultimate ? 0.024f : 0.013f);
         Beam(Core.Get(), Tail + FVector(Projectile.Direction * 30.0, 0, 0), Tip, Ultimate ? 0.012f : 0.007f);
         Ball(CoreOrbs.Get(), Tip.X, Tip.Y, Tip.Z, Ultimate ? 5.0 : 3.0);
         if (Ultimate)
         {
+            // The wake spirals around the shot in world space. Keep it thin at the point.
+            for (int32 Strand=0; Strand<5; ++Strand)
+            {
+                FVector Last=Tip;
+                for (int32 J=1; J<=24; ++J)
+                {
+                    const double T=J/24.;
+                    const double A=T*(8.+Strand*.62)+Time*7.+Strand*1.2566;
+                    const double Radius=T*(14.+Strand*4.);
+                    const FVector P=Tip+FVector(-Projectile.Direction*155.*T,Radius*FMath::Cos(A),Radius*FMath::Sin(A));
+                    Beam(Hue==1 ? Water.Get() : Hue==2 ? Fire.Get() : Ring.Get(),Last,P,.013f*(1.f-.84f*T));
+                    Last=P;
+                }
+            }
             // Arrowhead and two counterposed strands follow the simulated projectile.
             for (int32 Side : {-1, 1})
             {
@@ -491,8 +843,7 @@ void ALankaMode::UpdateEffects(float DeltaSeconds)
     {
         const Fighter& Unit = Battle.Units[Index];
         const Attack& AttackData = Unit.Timing();
-        const int32 Palette[] = {0,2,0,2,1,1};
-        const int32 Tint = Palette[Unit.Hero];
+        const int32 Tint = Aura[Unit.Hero];
         const FVector Origin(Unit.Position.X,Unit.Position.Y,Unit.Position.Z);
         if (Unit.Current == Move::Brahmastra || Unit.Current == Move::Nightfall)
         {
@@ -500,15 +851,15 @@ void ALankaMode::UpdateEffects(float DeltaSeconds)
                 * FMath::Clamp(1.f - (Unit.Frame-AttackData.Startup)/14.f,0.f,1.f);
             if (Power > .01f)
             {
-                Place(Seals[Tint], Origin + FVector(0,65,128), FVector(2.65*Power),0,90);
-                Place(Seals[Tint], Origin + FVector(0,0,2), FVector(3.5*Power),Time*21);
-                Place(Veils[Tint], Origin + FVector(0,52,120), FVector(4.*Power),0,90);
+                CastChecked<UPointLightComponent>(FlashLight->GetLightComponent())->SetLightColor(Radiance[Tint]);
+                if (Unit.Hero==Rama)
+                {
+                    Place(CinderFan,Origin+FVector(0,74,127),FVector(3.18*Power),0,90);
+                }
+                if (Unit.Hero==Rama || Unit.Hero==Lakshmana) { Place(Seals[Tint], Origin + FVector(0,65,128), FVector(2.72*Power),0,90); }
+                if (Unit.Hero==Ravana || Unit.Hero==Rama) { Place(Seals[Tint], Origin + FVector(0,0,2), FVector(3.5*Power),Time*21); }
+                if (Unit.Hero!=Meghnad) { Place(Veils[Tint], Origin + FVector(0,52,120), FVector(2.4*Power),0,90); }
             }
-        }
-        if (Unit.Stun > 0 && Unit.StunDuration - Unit.Stun < 7)
-        {
-            const float Size = 1.3f*(1.f - (Unit.StunDuration-Unit.Stun)/7.f);
-            Place(Veils[Palette[Battle.Units[1-Index].Hero]], Origin + FVector(Unit.Facing*27,-32,107),FVector(Size),0,90);
         }
         if (Unit.Current == Move::Brahmastra && Unit.Frame <= AttackData.Startup)
         {
@@ -527,10 +878,23 @@ void ALankaMode::UpdateEffects(float DeltaSeconds)
                         const float U=T/32.f;
                         const float Theta=U*12.f+Time*7.f;
                         const FVector P=Hand+FVector(-U*Unit.Facing*130, S*FMath::Sin(Theta)*U*36., S*FMath::Cos(Theta)*U*60.);
-                        Beam(Serpent ? Fire.Get() : Water.Get(),Last,P,.016f*Charge);
+                        Beam(Elements[Serpent ? 1 : 2],Last,P,.016f*Charge);
+                        if (!Serpent && T%5==1)
+                        {
+                            const FVector Branch=P+FVector(13*S,6,22*FMath::Sin(Theta*9.));
+                            Beam(Elements[2],P,Branch,.012f);
+                            Beam(Elements[2],Branch,Branch+FVector(14*S,0,9*S),.008f);
+                        }
                         Last=P;
                     }
                 }
+            }
+            if (Unit.Hero!=Rama)
+            {
+                FlashLight->SetActorLocation(Hand);
+                CastChecked<UPointLightComponent>(FlashLight->GetLightComponent())->SetLightColor(Unit.Hero==Meghnad ? FLinearColor(.015f,1.f,.23f) : Radiance[1]);
+                FlashPower=FMath::Max(FlashPower,Charge*26000.f);
+                continue;
             }
             // Tapered solar arcs sit behind the archer, clear of the bowstring.
             const FVector Halo(Unit.Position.X - Unit.Facing * 12, Unit.Position.Y + 42, Unit.Position.Z + 137);
@@ -568,20 +932,21 @@ void ALankaMode::UpdateEffects(float DeltaSeconds)
         {
             const float Charge = FMath::Clamp(Unit.Frame / static_cast<float>(AttackData.Startup), 0.0f, 1.0f);
             const FVector Hand = Sword && Unit.Hero == Ravana ? Sword->GetComponentLocation() : Rig[Index]->GetSocketLocation(Rig[Index]->DoesSocketExist(TEXT("hand_r")) ? TEXT("hand_r") : TEXT("mixamorig_RightHand"));
+            // One set per charge frame, independent of the ember count.
+            if (Unit.Hero == Hanuman || Unit.Hero == Kumbhakarna)
+            {
+                for (int32 I=0; I<3; ++I)
+                {
+                    ShockFront(Unit.Hero == Hanuman ? Ring.Get() : Fire.Get(),
+                        FVector(Unit.Position.X,Unit.Position.Y,5+I*8),55+I*42+Charge*60,.018f,Time);
+                }
+            }
             for (int32 Mote = 0; Mote < 26; ++Mote)
             {
                 const float Angle = -Time * 5.0f + Mote * (2.0f * PI / 26.0f);
                 const double Radius = 60.0 + 40.0 * FMath::Sin(Mote * 2.1f);
                 const double Rise = FMath::Fmod(Time * 90.0 + Mote * 17.0, 200.0);
                 const FVector P(Unit.Position.X + FMath::Cos(Angle) * Radius, Unit.Position.Y + FMath::Sin(Angle) * Radius * 0.7, 8.0 + Rise);
-                if (Unit.Hero == Hanuman || Unit.Hero == Kumbhakarna)
-            {
-                for (int I=0; I<3; ++I)
-                {
-                    ShockFront(Unit.Hero == Hanuman ? Ring.Get() : Fire.Get(),FVector(Unit.Position.X,Unit.Position.Y,5+I*8), 55+I*42+Charge*60,.018f,Time);
-                }
-            }
-            // Fine embers spiralling up around Ravana; kept thin so they read as motes, not pillars.
                 const float Width = (0.005f + 0.007f * Charge) * (Mote % 3 == 0 ? 1.0f : 0.7f);
                 Beam(Mote % 4 == 0 ? Core.Get() : Sparks.Get(), P, P + FVector(0, 0, 9.0 + 16.0 * Charge), Width);
             }
@@ -609,8 +974,8 @@ void ALankaMode::UpdateEffects(float DeltaSeconds)
         {
             const FBox Bounds = Sword->GetStaticMesh()->GetBoundingBox();
             const FTransform Edge = Sword->GetComponentTransform();
-            const FVector Tip = Edge.TransformPosition(FVector(Bounds.Max.X,0,0));
-            const FVector Base = Edge.TransformPosition(FVector(Bounds.Max.X * .36,0,0));
+            const FVector Tip = Edge.TransformPosition(FVector(Bounds.Max.X,0,Bounds.Max.Z));
+            const FVector Base = Edge.TransformPosition(FVector(0,0,Bounds.Max.Z*.36));
             if (!BladeHistory.IsEmpty() && FVector::DistSquared(Tip, BladeHistory.Last().Tip) > 180. * 180.) { BladeHistory.Reset(); }
             if (BladeHistory.IsEmpty() || FVector::DistSquared(Tip, BladeHistory.Last().Tip) > 4.)
             {
@@ -633,7 +998,7 @@ void ALankaMode::UpdateEffects(float DeltaSeconds)
     for (int32 Side = 0; Side < 2; ++Side)
     {
         const float T = Time + Side * 3.57f;
-        const float Power = 2650.f + 350.f * FMath::Sin(T * 11.f) + 320.f * FMath::Sin(T * 17.3f);
+        const float Power = 4350.f + 350.f * FMath::Sin(T * 11.f) + 320.f * FMath::Sin(T * 17.3f);
         CastChecked<UPointLightComponent>(LampLights[Side]->GetLightComponent())->SetIntensity(Power);
         if (Quality == 0) { continue; }
         for (int32 Ember = 0; Ember < 16; ++Ember)
@@ -661,6 +1026,6 @@ void ALankaMode::UpdateEffects(float DeltaSeconds)
     if (FlashLight)
     {
         FlashPower = FMath::FInterpTo(FlashPower, 0.0f, Dt, 7.0f);
-        CastChecked<UPointLightComponent>(FlashLight->GetLightComponent())->SetIntensity(FlashPower * 0.15f);
+        CastChecked<UPointLightComponent>(FlashLight->GetLightComponent())->SetIntensity(FlashPower * 0.31f);
     }
 }

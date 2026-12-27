@@ -63,7 +63,8 @@ const Attack& Fighter::Timing() const
                 if (HeroIndex == Lakshmana) { A.Startup -= 2; A.Recovery -= 2; }
                 if (HeroIndex == Kumbhakarna) { A.Startup += 3; A.Recovery += 3; }
                 if (HeroIndex == Hanuman && Id == int(Move::Nightfall)) { A.Startup = 35; }
-                if (HeroIndex == Meghnad && Id == int(Move::Brahmastra)) { A.Stun += 14; }
+                if (HeroIndex == Lakshmana && Id == int(Move::Brahmastra)) { A.Startup = 31; A.Recovery = 15; }
+                if (HeroIndex == Meghnad && Id == int(Move::Brahmastra)) { A.Startup = 50; }
             }
         }
         return Attacks;
@@ -146,6 +147,7 @@ void Fighter::Tick(const Fighter& Opponent, int Index, Input Controls)
     Position.Z = std::max(0.0, Position.Z + Vertical);
     Vertical = Position.Z > 0 ? Vertical - 0.8f : 0;
     Walk = 0;
+    if (BindFrames) { --BindFrames; }
     if (Stun || Block)
     {
         Stun = std::max(0, Stun - 1);
@@ -169,6 +171,20 @@ void Fighter::Tick(const Fighter& Opponent, int Index, Input Controls)
     {
         const Attack& AttackData = Timing();
         ++Frame;
+        if (Current == Move::Nightfall && Frame <= AttackData.Startup)
+        {
+            if (Hero == Hanuman)
+            {
+                const double T = double(Frame)/AttackData.Startup;
+                Position.Z = 4.*134.*T*(1.-T);
+                Vertical = 0;
+            }
+            if (Hero == Hanuman || (Hero == Kumbhakarna && Frame > 8 && Frame < 33))
+            {
+                const double Gap=(Opponent.Position.X-Position.X)*Facing;
+                Position.X += Facing*std::clamp(Gap-132.,0.,Hero==Hanuman ? 4.5 : 6.0);
+            }
+        }
         // Motion warping (MotionCombatSystem concept): during startup the attacker
         // homes toward the opponent, but only within a short window and a capped
         // per-attack budget so fighters cannot be dragged across the arena.
@@ -275,12 +291,14 @@ Result Fighter::Receive(Fighter& Source, Move Which)
     HP = std::max(0, HP - Damage);
     Meter = std::min(100, Meter + Damage * 2);
     if (!IsUltimate(Which)) { Source.Meter = std::min(100, Source.Meter + Damage); }
-    StunDuration = Stun = AttackData.Stun + (Which == Move::Brahmastra && Source.Hero == Meghnad ? 14 : 0) + (Counter ? 6 : 0);
+    const bool Bound = Which == Move::Brahmastra && Source.Hero == Meghnad;
+    StunDuration = Stun = AttackData.Stun + (Bound ? 14 : 0) + (Counter ? 6 : 0);
+    BindFrames = Bound ? Stun : 0;
     Followup = false;
     Current = Move::None;
     Guard = Low = false;
     Block = 0;
-    Down = Stun >= 29 && Which != Move::Launch;
+    Down = !Bound && Stun >= 29 && Which != Move::Launch;
     if (Which == Move::Launch) { Vertical = 12.8f; }
     else if (Position.Z > 0) { Vertical = 6.6f; }
     Position.X += Direction * (Damage >= 15 ? 52 : 12);
@@ -498,13 +516,16 @@ void Match::Tick(Input Controls, Input Second)
     for (std::size_t Index = 0; Index < Shots.size();)
     {
         Shot& Projectile = Shots[Index];
-        Projectile.Tip.X += Projectile.Direction * 21;
+        const int Hero = Units[Projectile.Owner].Hero;
+        const bool Divine = Projectile.Which == Move::Brahmastra;
+        const int Speed = Divine && Hero == Lakshmana ? 32 : Divine && Hero == Meghnad ? 17 : 21;
+        Projectile.Tip.X += Projectile.Direction * Speed;
         if (Projectile.Which == Move::Varunastra)
         {
             Projectile.Tip.Z = std::max(42.0, Projectile.Tip.Z - 18);
         }
         const Point Offset = Units[1 - Projectile.Owner].Position - Projectile.Tip;
-        const bool Touch = std::abs(Offset.X) < 37 && std::abs(Offset.Y) < 40 && Offset.Z <= 0 && Offset.Z >= -196;
+        const bool Touch = std::abs(Offset.X) < 37 && std::abs(Offset.Y) < (Divine && Hero == Lakshmana ? 29 : 40) && Offset.Z <= 0 && Offset.Z >= -196;
         if (Touch) { Impact(Projectile.Owner, Projectile.Which, &Projectile); }
         if (Touch || std::abs(Projectile.Tip.X) > 700) { Shots.erase(Shots.begin() + Index); }
         else { ++Index; }

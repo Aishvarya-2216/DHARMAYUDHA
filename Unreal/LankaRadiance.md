@@ -1,6 +1,46 @@
 ﻿# Lanka Radiance
 
-The requested default roster uses six locally supplied Paragon meshes and their own native animation sequences. Duel still controls damage, timing, spacing, hero names and move sets. The models are temporary stand-ins. The side-specific gameplay HUD retains the story names.
+## Divine Duel default roster
+
+Selection follows hero identity on either player side. Duel owns timing, collision, damage and bindings. The presentation layer mounts weapons and plays clips. RamaClips and RavanaClips are player slot libraries with historical names.
+
+|Hero|Body|Adaptation|
+|---|---|---|
+|Rama|RamaRoyal|Original dressed archer and Brahmastra|
+|Ravana|RavanaRoyal|Original crowned fighter and hand-mounted Chandrahasa|
+|Hanuman|SunWukong|Staff motion adapted to gada and aerial strike|
+|Kumbhakarna|Steel|Shula thrust from Feng Mao and heavy clips from Crunch and Rampage|
+|Lakshmana|FengMao|Sparrow draw, aim, release and fast shot|
+|Meghnad|Gideon|Sparrow bow motion and guardable serpent binding|
+
+Keep Champions installed. Each of the four other slots requires its NativeRoster body and twelve matching sequences. Missing sets can trigger legacy fallback. Use -DharmaNativePreview to compare Greystone and Kwang. Costume work remains, especially Steel's armour. Check spear clearance at the HUD, grips and crown silhouettes.
+
+### Local build
+
+1. Follow the archived UE 5.9 preparation below through lanka_radiance.py. Keep RamaRoyal, HanumanRoyal and RavanaRoyal GLBs in Build for geometry extraction.
+2. Run Scripts/native_transfers.py and Scripts/lanka_storm.py in Unreal Python. Transfers overwrite generated clips and check the target skeleton.
+3. Run Blender 5.3 with --background --python Scripts/Blender/divine_gear.py and python Scripts/ability_foley.py with NumPy. Then use Unreal Python for Scripts/import_divine.py and Scripts/divine_impacts.py to generate local equipment, materials, MetaSounds and selected Niagara copies.
+4. Build Win64 Shipping using the packaging steps below with staging directory Build/DivineDuel. Keep earlier builds separate. Refresh the staged inner executable on code-only builds.
+5. Run Scripts/Review-Fighters.ps1 for each -Hero from 0 through 5 with -Mode Screens, then -Mode Measure -Abilities -Cap60, then -Mode Video -Abilities -Cap60 -Seconds 15. Run serially. Save combined Windows PowerShell output as UTF-16 and run python Scripts/ability_review.py path/to/log --frames. Open Build/FighterEvidence/DivineDuel/index.html. Keep the adjacent Video-Q2 directory for playback. Measure reports are independent of the 60 FPS video encoder.
+
+### Mixed roster validation on 27 December 2026
+
+Shipping at 1920 x 1080, Quality 2, capped at 60 on the RTX 3050 Laptop GPU with 4 GB. All six heroes landed seven of seven scripted Special inputs against a training opponent. Each run lasts about 20 seconds. The following results include stalls and exclude video recording.
+
+|Hero|Mean FPS|P99 ms|Max ms|Frames above 33.33 ms|
+|---|---:|---:|---:|---:|
+|Rama|58.22|33.94|127.97|13|
+|Ravana|59.98|16.67|22.34|0|
+|Hanuman|54.35|73.61|97.74|42|
+|Kumbhakarna|54.38|53.60|237.17|40|
+|Lakshmana|45.59|101.91|147.10|107|
+|Meghnad|60.00|16.67|16.85|0|
+
+The sample peak was 862 MiB adapter-wide. Stable 60 FPS remains open. Repeat Lakshmana and Kumbhakarna with GPU and game-thread traces before attributing the stalls to a particular rig or effect. Scripted hits establish contact against an idle target. They do not measure manual input latency or prove precise grip alignment.
+
+## Archived six-Paragon preview
+
+The earlier preview used six locally supplied Paragon meshes and their own native animation sequences. Duel still controls damage, timing, spacing, hero names and move sets. The models are temporary stand-ins. The side-specific gameplay HUD retains the story names.
 
 |Duel slot|Native mesh|
 |---|---|
@@ -11,7 +51,7 @@ The requested default roster uses six locally supplied Paragon meshes and their 
 |Lakshmana|FengMao|
 |Meghnad|Gideon|
 
-Use -DharmaRoyal to compare the existing Champions roster. Keep the EpicDuel and Champions builds intact. Keep the local branch and content private. A source checkout alone cannot supply the licensed assets.
+Keep the EpicDuel and Champions builds intact. Keep the local branch and content private. A source checkout alone cannot supply the licensed assets.
 
 ## Local rebuild
 

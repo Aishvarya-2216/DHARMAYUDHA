@@ -16,6 +16,56 @@ void VerifyCombat(Reporter& Report)
     Fighter& A = Game.Units[0];
     Fighter& B = Game.Units[1];
 
+    for (int Hero=0; Hero<HeroCount; ++Hero)
+    {
+        Match Trial;
+        Trial.Training=true;
+        Trial.Units[0].Hero=Hero;
+        Trial.Units[1].Hero=Hero==Ravana ? Rama : Ravana;
+        Trial.Start(173);
+        Trial.State=Phase::Fight;
+        Fighter& User=Trial.Units[0];
+        User.Position={-220,0,0};
+        Trial.Units[1].Position={220,0,0};
+        User.Facing=1;
+        User.Current=User.Style().Archer ? Move::Brahmastra : Move::Nightfall;
+        const int Charge=User.Timing().Startup;
+        double Highest=0;
+        for (int I=1; I<Charge; ++I)
+        {
+            Trial.Tick({});
+            Highest=std::max(Highest,double(User.Position.Z));
+        }
+        Report.TestTrue("No ultimate damage or arrow during charge", Trial.Hits==0 && Trial.Shots.empty());
+        if (Hero==Hanuman) { Report.TestTrue("Wind leap reaches apex",Highest>130.); }
+        if (Hero==Kumbhakarna) { Report.TestTrue("Spear rush closes distance",User.Position.X>-105.); }
+        Trial.Tick({});
+        if (User.Style().Archer)
+        {
+            Report.TestTrue("Independent arrow on the release tick",Trial.Shots.size()==1);
+            if (!Trial.Shots.empty())
+            {
+                const double X=Trial.Shots.front().Tip.X;
+                User.Current=Move::None;
+                Trial.Tick({});
+                Report.TestTrue("Arrow moves after cast ends",!Trial.Shots.empty() &&
+                    std::abs(Trial.Shots.front().Tip.X-X)==(Hero==Lakshmana ? 32 : Hero==Meghnad ? 17 : 21));
+            }
+        }
+        else { Report.TestTrue("Melee ultimate stays grounded at contact and creates no arrow",User.Position.Z==0 && Trial.Shots.empty()); }
+        for(int I=0; I<32 && !Trial.Hits; ++I){Trial.Tick({});}
+        Report.TestTrue("Ultimate connects in controlled range",Trial.Hits==1);
+        if(Hero==Meghnad)
+        {
+            auto& Defender=Trial.Units[1];
+            Report.TestTrue("Nagapasha holds upright",Defender.BindFrames>0 && !Defender.Down);
+            for(int I=0; I<90; ++I){Trial.Tick({});}
+            Report.TestTrue("Bindings time out",Defender.BindFrames==0);
+            Defender.Guard=true; Defender.GuardAge=12;
+            Report.TestTrue("Guard prevents binding",Defender.Receive(User,Move::Brahmastra)==Result::Guard && Defender.BindFrames==0);
+        }
+    }
+
     Game.Training = true;
     Game.Start(118);
     Game.State = Phase::Fight;
